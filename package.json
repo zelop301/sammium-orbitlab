@@ -1,0 +1,14 @@
+{
+  "name": "sammium-orbitlab-v4",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Immersive WebGL solar-system flight simulator with procedural PBR planets and cockpit navigation.",
+  "scripts": {
+    "serve": "python -m http.server 5500",
+    "check": "node scripts/check-project.mjs"
+  },
+  "dependencies": {
+    "three": "0.185.1"
+  }
+}
