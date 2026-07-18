@@ -215,7 +215,7 @@ export const PLANETS = [
     facts: [
       ["System role", "An outer-system waypoint available in free flight."],
       ["Visual identity", "A cyan palette separates Uranus from Neptune and the star field."],
-      ["3D orientation", "OrbitLab 4.0 visualizes Uranus with its extreme axial tilt and inclined orbital plane."],
+      ["3D orientation", "OrbitLab 5.0 visualizes Uranus with its extreme axial tilt and inclined orbital plane."],
     ],
   },
   {
@@ -247,6 +247,151 @@ export const PLANETS = [
     ],
   },
 ];
+
+export const DEEP_SPACE_OBJECTS = [
+  {
+    name: "Kepler-186f",
+    color: "#6ecf8b",
+    radius: 9.4,
+    textureStyle: "earth",
+    axialTilt: 18.2,
+    rotationSpeed: 0.19,
+    roughness: 0.78,
+    bumpScale: 0.75,
+    atmosphereColor: "#8ef0c0",
+    distanceAU: 0.43,
+    orbitalPeriod: 129.9,
+    type: "Potentially rocky exoplanet",
+    gravity: 92,
+    scanRange: 34,
+    fixedPosition: { x: 1180, y: 270, z: -380 },
+    sector: "Kepler-186",
+    description:
+      "A procedurally visualized exoplanet in the Kepler-186 system and OrbitLab's first destination beyond the Solar System.",
+    facts: [
+      ["System", "Kepler-186 is represented as a compact red-dwarf planetary system."],
+      ["Mission role", "The Far Horizon survey tests jump-drive navigation and exoplanet scanning."],
+      ["Accuracy note", "Position, surface appearance, and local scale are educational approximations."],
+    ],
+  },
+  {
+    name: "TRAPPIST-1e",
+    color: "#bd8e69",
+    radius: 8.5,
+    textureStyle: "rocky",
+    axialTilt: 11.5,
+    rotationSpeed: 0.12,
+    roughness: 0.91,
+    bumpScale: 0.95,
+    atmosphereColor: "#dd9c78",
+    distanceAU: 0.029,
+    orbitalPeriod: 6.1,
+    type: "Rocky exoplanet",
+    gravity: 79,
+    scanRange: 31,
+    fixedPosition: { x: -1320, y: -240, z: 520 },
+    sector: "TRAPPIST-1",
+    description:
+      "A compact-system rocky world used for deep-space survey and comparative habitability studies.",
+    facts: [
+      ["System", "TRAPPIST-1 is represented as an ultra-compact planetary neighborhood."],
+      ["Navigation", "The destination sits outside the Solar System and is best reached with the jump drive."],
+      ["Research", "Scan data is stored in the persistent discovery archive."],
+    ],
+  },
+  {
+    name: "Astra Nox",
+    color: "#b058ff",
+    radius: 34,
+    textureStyle: "blackhole",
+    axialTilt: 67,
+    rotationSpeed: 0.3,
+    roughness: 0,
+    distanceAU: 0,
+    orbitalPeriod: 0,
+    type: "Stellar-mass black hole",
+    gravity: 8600,
+    scanRange: 112,
+    hazardRange: 64,
+    fixedPosition: { x: 1540, y: -520, z: 690 },
+    sector: "Nox Rift",
+    description:
+      "A fictional research black hole featuring an accretion disk, photon-ring glow, and a highly dangerous gravity well.",
+    facts: [
+      ["Hazard", "Crossing the inner warning zone can overwhelm shields and pull the Voyager toward the event horizon."],
+      ["Rendering", "Layered emissive rings and animated particles approximate an accretion disk."],
+      ["Scientific boundary", "The visual effect is inspired by black-hole imagery but is not a relativistic ray tracer."],
+    ],
+  },
+];
+
+export const MINING_ASTEROIDS = [
+  {
+    name: "Prospector-7",
+    color: "#a8b4c2",
+    radius: 5.5,
+    type: "Mineable C-type asteroid",
+    resource: "Iron",
+    secondaryResource: "Nickel",
+    richness: 1.0,
+    miningRange: 24,
+    scanRange: 27,
+    orbitRadius: 224,
+    orbitalPeriod: 1710,
+    phase: 0.45,
+    inclination: 4.2,
+    ascendingNode: 18,
+    eccentricity: 0.08,
+    gravity: 4,
+    distanceAU: 2.6,
+    description: "A stable training asteroid with accessible iron and nickel deposits.",
+    facts: [["Primary resource", "Iron"], ["Secondary resource", "Nickel"], ["Mission", "Primary target of the Prospector mining operation."]],
+  },
+  {
+    name: "Helios-12",
+    color: "#c4a56f",
+    radius: 4.8,
+    type: "Mineable M-type asteroid",
+    resource: "Titanium",
+    secondaryResource: "Gold",
+    richness: 1.25,
+    miningRange: 23,
+    scanRange: 26,
+    orbitRadius: 236,
+    orbitalPeriod: 1890,
+    phase: 2.1,
+    inclination: 7.8,
+    ascendingNode: 73,
+    eccentricity: 0.12,
+    gravity: 3,
+    distanceAU: 2.9,
+    description: "A metallic asteroid with high-value titanium and trace gold deposits.",
+    facts: [["Primary resource", "Titanium"], ["Secondary resource", "Gold"], ["Risk", "A more inclined orbit requires vertical course correction."]],
+  },
+  {
+    name: "Nyx Crystal",
+    color: "#9b76ff",
+    radius: 4.2,
+    type: "Rare crystalline asteroid",
+    resource: "Rare Crystal",
+    secondaryResource: "Platinum",
+    richness: 1.5,
+    miningRange: 22,
+    scanRange: 25,
+    orbitRadius: 244,
+    orbitalPeriod: 2050,
+    phase: 4.4,
+    inclination: 11.2,
+    ascendingNode: 128,
+    eccentricity: 0.16,
+    gravity: 2,
+    distanceAU: 3.1,
+    description: "A rare violet mineral body intended for advanced cargo and research missions.",
+    facts: [["Primary resource", "Rare Crystal"], ["Secondary resource", "Platinum"], ["Value", "The richest named asteroid in OrbitLab 5.0."]],
+  },
+];
+
+export const ALL_INSPECTABLE_OBJECTS = [SUN, ...PLANETS, ...DEEP_SPACE_OBJECTS, ...MINING_ASTEROIDS];
 
 const missionPhases = (targetName) => [
   {
@@ -293,8 +438,7 @@ export const MISSIONS = [
     operationName: "FREE FLIGHT",
     target: null,
     difficulty: "Open",
-    summary:
-      "Explore the solar system, test spacecraft systems, and scan any object at your own pace.",
+    summary: "Explore the Solar System and deep-space sectors, mine asteroids, scan objects, and test fleet-link systems.",
     phases: [],
   },
   {
@@ -303,9 +447,49 @@ export const MISSIONS = [
     operationName: "ARES PATHFINDER",
     target: "Mars",
     difficulty: "Cadet",
-    summary:
-      "Depart Earth, intercept Mars, complete a close-range planetary scan, and return safely.",
+    summary: "Depart Earth, intercept Mars, complete a close-range planetary scan, and return safely.",
     phases: missionPhases("Mars"),
+  },
+  {
+    id: "prospector",
+    title: "Asteroid Mining Operation",
+    operationName: "PROSPECTOR",
+    target: "Prospector-7",
+    difficulty: "Specialist",
+    summary: "Reach Prospector-7, extract at least 18 cargo units, and return the material to Earth.",
+    phases: [
+      { id: "launch", shortLabel: "Launch", title: "Depart Earth orbit", description: "Move at least 38 simulation units away from Earth.", type: "depart", target: "Earth", threshold: 38 },
+      { id: "transit", shortLabel: "Transit", title: "Intercept Prospector-7", description: "Enter mining range of Prospector-7.", type: "approach", target: "Prospector-7" },
+      { id: "mine", shortLabel: "Mine", title: "Extract asteroid resources", description: "Hold M or the MINE control until at least 18 cargo units are collected.", type: "mine", target: "Prospector-7", amount: 18 },
+      { id: "return", shortLabel: "Return", title: "Return ore to Earth", description: "Re-enter the Earth recovery zone with the mined cargo.", type: "return", target: "Earth", threshold: 27 },
+    ],
+  },
+  {
+    id: "kepler",
+    title: "Kepler-186f Exoplanet Survey",
+    operationName: "FAR HORIZON",
+    target: "Kepler-186f",
+    difficulty: "Commander",
+    summary: "Use the jump drive, reach Kepler-186f, perform a detailed scan, and return to Earth.",
+    phases: missionPhases("Kepler-186f"),
+  },
+  {
+    id: "blackhole",
+    title: "Black Hole Research Pass",
+    operationName: "EVENT HORIZON",
+    target: "Astra Nox",
+    difficulty: "Elite",
+    summary: "Jump to the Nox Rift, approach outside the hazard zone, complete a scan, and escape the gravity well.",
+    phases: missionPhases("Astra Nox"),
+  },
+  {
+    id: "fleet",
+    title: "Fleet-Link Cooperative Survey",
+    operationName: "TWIN VECTOR",
+    target: "TRAPPIST-1e",
+    difficulty: "Experimental",
+    summary: "Open OrbitLab in a second browser tab, join the same local fleet room, and survey TRAPPIST-1e with synchronized ships.",
+    phases: missionPhases("TRAPPIST-1e"),
   },
   {
     id: "jupiter",
@@ -313,8 +497,7 @@ export const MISSIONS = [
     operationName: "JOVIAN VECTOR",
     target: "Jupiter",
     difficulty: "Specialist",
-    summary:
-      "Cross the asteroid belt, manage Jupiter's gravity field, scan the gas giant, and return.",
+    summary: "Cross the asteroid belt, manage Jupiter's gravity field, scan the gas giant, and return.",
     phases: missionPhases("Jupiter"),
   },
   {
@@ -323,8 +506,7 @@ export const MISSIONS = [
     operationName: "RINGLIGHT",
     target: "Saturn",
     difficulty: "Commander",
-    summary:
-      "Execute a fuel-conscious transfer to Saturn, perform a ring-system scan, and recover at Earth.",
+    summary: "Execute a fuel-conscious transfer to Saturn, perform a ring-system scan, and recover at Earth.",
     phases: missionPhases("Saturn"),
   },
   {
@@ -333,8 +515,7 @@ export const MISSIONS = [
     operationName: "BLUE HORIZON",
     target: "Neptune",
     difficulty: "Elite",
-    summary:
-      "Complete the longest guided operation in OrbitLab and return from the outer solar system.",
+    summary: "Complete a long-range operation to Neptune and return from the outer Solar System.",
     phases: missionPhases("Neptune"),
   },
 ];
@@ -349,10 +530,14 @@ export const DEFAULT_SETTINGS = {
   orbitalInclination: true,
   proceduralTextures: true,
   cockpitHud: true,
+  galaxyEffects: true,
+  fleetLink: false,
 };
 
 export const DEFAULT_PROGRESS = {
   discoveries: [],
   bestTimes: {},
   completedMissions: [],
+  cargo: { Iron: 0, Nickel: 0, Titanium: 0, Gold: 0, Platinum: 0, "Rare Crystal": 0 },
+  totalMined: 0,
 };

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta
     name="description"
-    content="Sammium OrbitLab 4.0 — an immersive browser-based solar-system flight simulator."
+    content="Sammium OrbitLab 5.0 — Beyond the Solar System: galaxies, exoplanets, mining, fleet-link missions, and black-hole research."
   />
-  <title>Sammium OrbitLab 4.0</title>
+  <title>Sammium OrbitLab 5.0 — Beyond the Solar System</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -18,15 +18,16 @@
         <div class="loading-logo">S</div>
       </div>
       <p class="eyebrow">SAMMIUM TECH</p>
-      <h1>ORBITLAB <span>4.0</span></h1>
-      <p id="loadingMessage">Initializing WebGL planetary engine…</p>
+      <h1>ORBITLAB <span>5.0</span></h1>
+      <p id="loadingMessage">Initializing galactic navigation engine…</p>
       <div class="loading-track"><span id="loadingBar"></span></div>
       <output id="loadingPercent">0%</output>
     </div>
   </div>
 
   <main id="appShell" class="app-shell">
-    <canvas id="spaceCanvas" aria-label="Interactive 3D solar-system flight simulator"></canvas>
+    <canvas id="spaceCanvas" aria-label="Interactive 3D galactic flight simulator"></canvas>
+    <div id="jumpFlash" class="jump-flash" aria-hidden="true"><span>JUMP DRIVE</span></div>
 
     <div id="labelsLayer" class="labels-layer" aria-hidden="true"></div>
 
@@ -57,6 +58,9 @@
         <span>FUEL</span><strong id="cockpitFuel">100%</strong>
         <span>TARGET</span><strong id="cockpitTarget">NO TARGET</strong>
         <span>RANGE</span><strong id="cockpitDistance">—</strong>
+        <span>CARGO</span><strong id="cockpitCargo">0/100</strong>
+        <span>JUMP DRIVE</span><strong id="cockpitJump">READY</strong>
+        <span>FLEET</span><strong id="cockpitFleet">OFFLINE</strong>
       </div>
       <div class="cockpit-mode-label">SAMMIUM VOYAGER · COCKPIT VIEW · PRESS C TO EXIT</div>
     </section>
@@ -66,7 +70,7 @@
         <div class="brand-mark" aria-hidden="true">S</div>
         <div>
           <p class="eyebrow">SAMMIUM TECH</p>
-          <h1>OrbitLab <span>4.0</span></h1>
+          <h1>OrbitLab <span>5.0</span></h1>
         </div>
       </div>
 
@@ -83,6 +87,8 @@
         <button id="autopilotButton" class="hud-button" type="button" aria-pressed="false">
           Autopilot: Off
         </button>
+        <button id="jumpDriveButton" class="hud-button jump-button" type="button">Jump: Ready</button>
+        <button id="fleetLinkButton" class="hud-button fleet-button" type="button">Fleet Link</button>
         <button id="muteButton" class="icon-button" type="button" aria-pressed="false" title="Mute audio">
           🔊
         </button>
@@ -158,6 +164,20 @@
           </span>
         </button>
 
+        <button id="mineButton" class="scan-button mining-button" type="button" disabled>
+          <span class="scan-icon" aria-hidden="true">⛏</span>
+          <span>
+            <strong id="mineButtonTitle">Mining laser unavailable</strong>
+            <small id="mineButtonHint">Select and approach a named asteroid</small>
+          </span>
+        </button>
+
+        <section class="resource-card">
+          <div><span>Cargo hold</span><strong id="cargoTotal">0 / 100</strong></div>
+          <div><span>Primary mineral</span><strong id="cargoPrimary">Empty</strong></div>
+          <div class="cargo-track"><i id="cargoBar"></i></div>
+        </section>
+
         <div class="control-group">
           <label for="inspectSelect">Inspect object</label>
           <select id="inspectSelect"></select>
@@ -197,8 +217,8 @@
         <p class="help-text">
           <strong>W/↑</strong> thrust · <strong>S/↓</strong> reverse ·
           <strong>A/D</strong> rotate · <strong>Shift</strong> boost ·
-          <strong>E</strong> scan · <strong>G</strong> autopilot ·
-          <strong>F</strong> follow · <strong>C</strong> cockpit · <strong>Q/Z</strong> vertical · <strong>Space</strong> pause
+          <strong>E</strong> scan · <strong>M</strong> mine · <strong>J</strong> jump · <strong>G</strong> autopilot ·
+          <strong>F</strong> follow · <strong>C</strong> cockpit · <strong>Q/Z</strong> vertical · <strong>L</strong> fleet · <strong>V</strong> mute · <strong>Space</strong> pause
         </p>
       </div>
     </section>
@@ -230,6 +250,14 @@
         <div>
           <dt>Discovery status</dt>
           <dd id="objectDiscovery">Not scanned</dd>
+        </div>
+        <div>
+          <dt>Sector</dt>
+          <dd id="objectSector">Solar System</dd>
+        </div>
+        <div>
+          <dt>Resource / hazard</dt>
+          <dd id="objectResource">None</dd>
         </div>
       </dl>
 
@@ -273,6 +301,18 @@
           <span>Nearest body</span>
           <strong id="nearestBody">Earth</strong>
         </div>
+        <div>
+          <span>Cargo</span>
+          <strong id="shipCargo">0 / 100</strong>
+        </div>
+        <div>
+          <span>Jump drive</span>
+          <strong id="shipJump">Ready</strong>
+        </div>
+        <div>
+          <span>Fleet status</span>
+          <strong id="shipFleet">Offline</strong>
+        </div>
       </div>
 
       <div class="systems-bars">
@@ -292,6 +332,14 @@
           <span>HEAT</span>
           <div><i id="heatBar"></i></div>
         </div>
+        <div class="system-bar cargo-system">
+          <span>CARGO</span>
+          <div><i id="cargoSystemBar"></i></div>
+        </div>
+        <div class="system-bar jump-system">
+          <span>JUMP</span>
+          <div><i id="jumpBar"></i></div>
+        </div>
       </div>
     </section>
 
@@ -302,6 +350,8 @@
       <button data-control="reverse" type="button" aria-label="Reverse thrust">▼</button>
       <button data-control="boost" type="button" aria-label="Boost">BOOST</button>
       <button data-control="scan" type="button" aria-label="Scan">SCAN</button>
+      <button data-control="mine" type="button" aria-label="Mine asteroid">MINE</button>
+      <button id="mobileJumpButton" type="button" aria-label="Engage jump drive">JUMP</button>
       <button data-control="ascend" type="button" aria-label="Ascend">UP</button>
       <button data-control="descend" type="button" aria-label="Descend">DOWN</button>
     </div>
@@ -315,7 +365,7 @@
 
     <footer class="footer-hud">
       <span>Educational visualization</span>
-      <span>Physics and orbital scales are simplified for interactive simulation</span>
+      <span>Physics, mining, exoplanet positions, and black-hole effects are simplified for interactive simulation</span>
     </footer>
   </main>
 
@@ -346,10 +396,40 @@
       <p id="dossierLead" class="modal-lead"></p>
       <div id="dossierFacts" class="dossier-facts"></div>
       <p class="accuracy-note">
-        OrbitLab uses simplified orbital motion, gravity, and visual scaling.
+        OrbitLab uses simplified orbital motion, gravity, mining, black-hole effects, and visual scaling.
         It is an educational simulation and portfolio project—not a mission-planning tool.
       </p>
       <button class="primary-button full-width" value="cancel">Return to simulator</button>
+    </form>
+  </dialog>
+
+
+  <dialog id="fleetModal" class="app-modal fleet-modal">
+    <form method="dialog">
+      <button class="modal-close" value="cancel" aria-label="Close Fleet Link">×</button>
+      <p class="eyebrow">EXPERIMENTAL MULTIPLAYER</p>
+      <h2>Fleet Link</h2>
+      <p class="modal-lead">
+        Synchronize ships between OrbitLab tabs running on the same browser origin.
+        Open a second tab, enter the same room code, and fly a local cooperative mission.
+      </p>
+      <label class="fleet-field">
+        <span>Callsign</span>
+        <input id="fleetCallsignInput" type="text" maxlength="20" value="VOYAGER-01" />
+      </label>
+      <label class="fleet-field">
+        <span>Room code</span>
+        <input id="fleetRoomInput" type="text" maxlength="20" value="SAMMIUM-01" />
+      </label>
+      <div class="fleet-status-card">
+        <span>Connection</span><strong id="fleetConnectionStatus">Offline</strong>
+        <span>Visible peers</span><strong id="fleetPeerCount">0</strong>
+      </div>
+      <p class="accuracy-note">This release uses BroadcastChannel for same-origin tab synchronization. Internet multiplayer requires a future signaling and authoritative server.</p>
+      <div class="modal-actions">
+        <button id="disconnectFleetButton" class="secondary-button" value="cancel" type="button">Disconnect</button>
+        <button id="connectFleetButton" class="primary-button" value="cancel" type="button">Join fleet room</button>
+      </div>
     </form>
   </dialog>
 

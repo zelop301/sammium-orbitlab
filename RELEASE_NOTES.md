@@ -1,39 +1,44 @@
-# OrbitLab 4.0 Release Notes
+# OrbitLab 5.0 Release Notes
 
-## WebGL and 3D experience
+## Release name
 
-- Replaced the Canvas 2D world renderer with a Three.js/WebGL scene.
-- Added true 3D spheres, depth, perspective, orbit planes, rings, atmosphere shells, Moon, asteroid field, and a modeled spacecraft.
-- Added ACES tone mapping, an environment cube map, solar point lighting, fill lighting, fog, and physically based materials.
-- Added procedural texture and bump maps for every celestial body, plus Earth clouds and ring textures.
+**Beyond the Solar System**
 
-## Orbital model
+## Added
 
-- Added approximate eccentric orbit geometry.
-- Added orbital inclination and ascending-node orientation.
-- Added axial tilt and independent visual rotation speeds.
-- Upgraded distance and gravity calculations to use 3D coordinates.
+- procedural spiral-arm galaxy particle field
+- distant galaxy and nebula layers
+- Kepler-186f and TRAPPIST-1e research destinations
+- Astra Nox black-hole research sector
+- animated event horizon, photon ring, accretion disk, and disk particles
+- black-hole gravity and hazard damage
+- three selectable, mineable asteroids
+- mining laser, extraction cycles, cargo resources, and cargo capacity
+- Asteroid Mining Operation mission
+- Kepler-186f Exoplanet Survey mission
+- Black Hole Research Pass mission
+- Fleet-Link Cooperative Survey mission
+- jump-drive charge, cooldown, fuel cost, and cinematic overlay
+- experimental local Fleet Link using BroadcastChannel
+- synchronized remote wingman ships and tactical-map markers
+- cockpit readouts for cargo, jump drive, and fleet state
+- Node-based local development server
+- expanded automated project checker
 
-## Flight and cockpit
+## Changed
 
-- Added vertical position, velocity, thrust, gravity, collision response, and autopilot correction.
-- Added `Q`/`Z` and `Page Up`/`Page Down` vertical controls.
-- Added an immersive first-person cockpit camera and HUD.
-- Added cockpit heading, speed, vertical velocity, fuel, target, distance, reticle, horizon, and canopy effects.
-- Added `C` as the cockpit toggle.
+- project namespace and saved data now use `sammium-orbitlab-v5`
+- mute shortcut moved from `M` to `V`
+- `M` is now the mining control
+- system camera range expanded for deep-space targets
+- tactical map dynamically scales around selected interstellar targets
+- inspector now reports sector and resource/hazard information
+- mission logic now supports mining phases
 
-## Rendering systems
+## Known limitations
 
-- Added raycast planet selection.
-- Added projected world labels and off-screen navigation guidance.
-- Added a PBR Voyager model with glass canopy, emissive accents, engine light, flame, and 3D trail.
-- Added Three.js collision sparks, scan pulses, mission zones, and selection markers.
-- Added high, balanced, and performance graphics modes with pixel-ratio scaling and render statistics.
-
-## Interface and reliability
-
-- Added settings for graphics quality, procedural textures, inclined orbits, and cockpit HUD.
-- Added a WebGL startup diagnostic message.
-- Preserved missions, scanner, autopilot, damage systems, audio, persistence, briefings, debriefs, minimap, responsive panels, and mobile controls.
-- Added local Three.js vendoring and third-party notices.
-- Expanded project validation to cover syntax, imports, DOM contracts, orbital calculations, gravity, and vertical spacecraft flight.
+- Fleet Link is same-origin tab synchronization, not internet multiplayer.
+- Black-hole visuals are artistic approximations without relativistic lensing.
+- Deep-space positions and exoplanet surfaces are educational approximations.
+- Asteroid yields are gameplay values, not mineralogical models.
+- A GPU-backed visual smoke test must be performed on the developer machine.

@@ -12,6 +12,7 @@ export class MissionDirector {
     this.scanProgress = 0;
     this.scanTarget = null;
     this.lastScanToneAt = 0;
+    this.mineBaseline = null;
   }
 
   getMission(id) {
@@ -26,6 +27,7 @@ export class MissionDirector {
     this.completed = false;
     this.scanProgress = 0;
     this.scanTarget = null;
+    this.mineBaseline = null;
 
     this.eventBus.emit("mission:started", this.getState());
   }
@@ -48,7 +50,7 @@ export class MissionDirector {
     return this.activeMission.target ?? selectedName;
   }
 
-  update(dt, { ship, solarSystem, controls, selectedName }) {
+  update(dt, { ship, solarSystem, controls, selectedName, miningState }) {
     this.elapsedSeconds += dt;
 
     const phase = this.getCurrentPhase();
@@ -73,9 +75,15 @@ export class MissionDirector {
     if (phase.type === "approach") {
       const targetBody = solarSystem.getObject(phase.target);
       const approachRange = targetBody.scanRange + 12;
+      const targetPosition = solarSystem.getBodyPosition(targetBody);
+      const earthPosition = solarSystem.getBodyPosition("Earth");
       const initialReference = Math.max(
         80,
-        Math.abs(targetBody.orbitRadius - solarSystem.getObject("Earth").orbitRadius),
+        Math.hypot(
+          targetPosition.x - earthPosition.x,
+          targetPosition.y - earthPosition.y,
+          targetPosition.z - earthPosition.z,
+        ),
       );
       this.phaseProgress = clamp(
         1 - (distance - approachRange) / initialReference,
@@ -88,6 +96,18 @@ export class MissionDirector {
     if (phase.type === "scan") {
       this.phaseProgress = this.scanProgress;
       completed = this.scanProgress >= 1;
+    }
+
+    if (phase.type === "mine") {
+      if (this.mineBaseline == null) {
+        this.mineBaseline = miningState?.cargoTotal ?? 0;
+      }
+      const minedThisPhase = Math.max(
+        0,
+        (miningState?.cargoTotal ?? 0) - this.mineBaseline,
+      );
+      this.phaseProgress = clamp(minedThisPhase / phase.amount, 0, 1);
+      completed = minedThisPhase >= phase.amount;
     }
 
     if (phase.type === "return") {
@@ -149,6 +169,7 @@ export class MissionDirector {
     this.phaseIndex += 1;
     this.phaseProgress = 0;
     this.scanProgress = 0;
+    this.mineBaseline = null;
 
     this.eventBus.emit("mission:phase-complete", {
       phase: completedPhase,

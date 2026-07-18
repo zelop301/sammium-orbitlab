@@ -4,9 +4,12 @@ import { InputManager } from "./core/InputManager.js";
 import { SolarSystem } from "./simulation/SolarSystem.js";
 import { Spacecraft } from "./simulation/Spacecraft.js";
 import { MissionDirector } from "./simulation/MissionDirector.js";
+import { MiningSystem } from "./simulation/MiningSystem.js";
 import { Renderer } from "./rendering/Renderer.js";
 import { AudioEngine } from "./systems/AudioEngine.js";
 import { SaveSystem } from "./systems/SaveSystem.js";
+import { NavigationComputer } from "./systems/NavigationComputer.js";
+import { FleetLink } from "./systems/FleetLink.js";
 import { UIController } from "./ui/UIController.js";
 
 export class OrbitLabApp {
@@ -23,6 +26,9 @@ export class OrbitLabApp {
     this.solarSystem = new SolarSystem();
     this.ship = new Spacecraft(this.eventBus);
     this.missionDirector = new MissionDirector(this.eventBus);
+    this.miningSystem = new MiningSystem(this.eventBus, this.progress);
+    this.navigationComputer = new NavigationComputer(this.eventBus);
+    this.fleetLink = new FleetLink(this.eventBus);
     this.renderer = new Renderer(canvas, this.eventBus);
     this.renderer.setSettings(this.settings);
     this.input = new InputManager(this.eventBus);
@@ -80,9 +86,14 @@ export class OrbitLabApp {
     bus.on("command:reset", () => this.resetShipAndMission());
     bus.on("command:autopilot", () => this.toggleAutopilot());
     bus.on("command:mute", () => this.toggleMute());
+    bus.on("command:jump", () => this.initiateJump());
+    bus.on("command:fleet", (payload) => this.toggleFleet(payload));
 
     bus.on("input:scan", (active) => {
       this.input.setVirtual("scan", active);
+    });
+    bus.on("input:mine", (active) => {
+      this.input.setVirtual("mine", active);
     });
 
     bus.on("selection:change", (name) => this.selectObject(name));
@@ -127,6 +138,15 @@ export class OrbitLabApp {
       );
     });
     bus.on("ship:destroyed", () => this.handleShipDestroyed());
+    bus.on("ship:black-hole-warning", ({ distance }) => {
+      this.audio.alert();
+      this.ui.toast(
+        `Event-horizon hazard zone · ${distance.toFixed(1)} units`,
+        "danger",
+        3200,
+      );
+      this.renderer.shake(2.2);
+    });
 
     bus.on("scan:pulse", ({ target, progress }) => {
       const position = this.solarSystem.getBodyPosition(target.name);
@@ -136,6 +156,35 @@ export class OrbitLabApp {
     bus.on("scan:complete", ({ target }) =>
       this.handleScanComplete(target),
     );
+
+    bus.on("mining:pulse", ({ target, progress }) => {
+      const position = this.solarSystem.getBodyPosition(target.name);
+      this.renderer.emitMiningBeam(position, target.color, progress);
+      this.audio.scanPulse(progress);
+    });
+    bus.on("mining:yield", (payload) => this.handleMiningYield(payload));
+
+    bus.on("jump:started", ({ targetName }) => {
+      this.renderer.playJumpEffect("out");
+      this.ui.toast(`Jump drive committed: ${targetName}`, "warning", 1800);
+      this.audio.boost();
+    });
+    bus.on("jump:complete", ({ targetName }) => {
+      this.renderer.playJumpEffect("in");
+      this.renderer.setCameraMode("ship");
+      this.ui.toast(`Jump complete · ${targetName} sector`, "success", 2400);
+      this.audio.discovery();
+    });
+
+    bus.on("fleet:connected", (state) => {
+      this.settings.fleetLink = true;
+      this.ui.toast(`Fleet Link online · room ${state.room}`, "success", 2400);
+    });
+    bus.on("fleet:disconnected", () => {
+      this.settings.fleetLink = false;
+      this.ui.toast("Fleet Link offline", "info", 1600);
+    });
+    bus.on("fleet:error", ({ message }) => this.ui.toast(message, "danger", 3000));
 
     bus.on("mission:phase-complete", ({ phase }) => {
       this.ui.toast(`${phase.title} complete`, "success", 2300);
@@ -156,6 +205,7 @@ export class OrbitLabApp {
 
   update(dt) {
     this.solarSystem.update(dt);
+    this.navigationComputer.update(dt);
 
     let controls = this.input.snapshot();
 
@@ -186,12 +236,26 @@ export class OrbitLabApp {
     }
 
     this.ship.update(dt, controls, this.solarSystem);
+    this.miningSystem.update(dt, {
+      ship: this.ship,
+      solarSystem: this.solarSystem,
+      selectedName: this.selectedName,
+      controls,
+    });
+    const miningState = this.miningSystem.getState(
+      this.ship,
+      this.solarSystem,
+      this.selectedName,
+    );
     this.missionDirector.update(dt, {
       ship: this.ship,
       solarSystem: this.solarSystem,
       controls,
       selectedName: this.selectedName,
+      miningState,
     });
+
+    this.fleetLink.update(dt, this.ship, this.missionDirector.getState());
 
     this.renderer.update(dt, this.getState());
     this.audio.setEngine({
@@ -224,6 +288,13 @@ export class OrbitLabApp {
       navigationTarget: this.missionDirector.getNavigationTarget(
         this.selectedName,
       ),
+      miningState: this.miningSystem.getState(
+        this.ship,
+        this.solarSystem,
+        this.selectedName,
+      ),
+      jumpState: this.navigationComputer.getState(),
+      fleetState: this.fleetLink.getState(),
     };
   }
 
@@ -316,6 +387,53 @@ export class OrbitLabApp {
   selectObject(name, playSound = true) {
     this.selectedName = name;
     if (playSound) this.audio.click();
+  }
+
+  initiateJump() {
+    const targetName = this.missionDirector.getNavigationTarget(
+      this.selectedName,
+    );
+    if (!targetName) {
+      this.ui.toast("Select a destination before engaging the jump drive", "warning");
+      return;
+    }
+
+    const targetPosition = this.solarSystem.getBodyPosition(targetName);
+    if (!this.navigationComputer.canJump(this.ship)) {
+      const state = this.navigationComputer.getState();
+      this.ui.toast(
+        state.jumping
+          ? "Jump sequence already active"
+          : `Jump drive unavailable · charge ${state.charge.toFixed(0)}%`,
+        "warning",
+      );
+      return;
+    }
+
+    this.setAutopilot(false);
+    this.navigationComputer.jump(this.ship, targetPosition, targetName);
+  }
+
+  toggleFleet(payload = {}) {
+    if (this.fleetLink.enabled) {
+      this.fleetLink.disconnect();
+      return;
+    }
+    this.fleetLink.connect(payload ?? {});
+  }
+
+  handleMiningYield({ target, primaryYield, secondaryYield, cargo, total }) {
+    const amount = primaryYield + secondaryYield;
+    this.saveSystem.recordMining(this.progress, cargo, amount);
+    const secondaryText = secondaryYield
+      ? ` + ${secondaryYield} ${target.secondaryResource}`
+      : "";
+    this.ui.toast(
+      `Cargo acquired: ${primaryYield} ${target.resource}${secondaryText} · ${total}/100`,
+      "success",
+      2600,
+    );
+    this.audio.discovery();
   }
 
   openDossier() {

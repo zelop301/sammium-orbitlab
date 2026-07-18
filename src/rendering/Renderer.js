@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PLANETS, SUN } from "../data/catalog.js";
+import { DEEP_SPACE_OBJECTS, MINING_ASTEROIDS, PLANETS, SUN } from "../data/catalog.js";
 import { ProceduralTextureFactory } from "./ProceduralTextureFactory.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -47,7 +47,7 @@ export class Renderer {
       48,
       this.width / this.height,
       0.08,
-      7000,
+      9000,
     );
     this.camera.up.copy(UP);
 
@@ -90,6 +90,8 @@ export class Renderer {
     this.bodyVisuals = new Map();
     this.orbitLines = new Map();
     this.effects = [];
+    this.remoteFleetVisuals = new Map();
+    this.blackHoleVisual = null;
     this.lastState = null;
     this.lastRenderTime = performance.now();
     this.frameCounter = 0;
@@ -111,6 +113,7 @@ export class Renderer {
     this.createBodies();
     this.createOrbitLines();
     this.createAsteroidBelt();
+    this.createMiningAsteroids();
     this.createShip();
     this.createGuidanceObjects();
     this.createLabels();
@@ -165,6 +168,52 @@ export class Renderer {
       this.createNebulaSprite("#00cde8", 720, new THREE.Vector3(-870, -180, -1250), 0.1),
       this.createNebulaSprite("#8b35ff", 620, new THREE.Vector3(780, -420, -1680), 0.08),
     ];
+
+    this.galaxyDisk = this.createGalaxyDisk();
+    this.scene.add(this.galaxyDisk);
+    this.distantGalaxies = [
+      this.createNebulaSprite("#ffd7ac", 360, new THREE.Vector3(2100, 760, -2800), 0.09),
+      this.createNebulaSprite("#8ba9ff", 300, new THREE.Vector3(-2400, -420, -3100), 0.08),
+    ];
+  }
+
+  createGalaxyDisk() {
+    const count = 9000;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const random = seededRandom(512005);
+    const warm = new THREE.Color(0xffd9ad);
+    const cool = new THREE.Color(0x6b8fff);
+
+    for (let index = 0; index < count; index += 1) {
+      const arm = index % 4;
+      const radius = 70 + Math.pow(random(), 0.62) * 1760;
+      const angle = arm * (Math.PI / 2) + radius * 0.0085 + (random() - 0.5) * 0.48;
+      const spread = 18 + radius * 0.035;
+      positions[index * 3] = Math.cos(angle) * radius + (random() - 0.5) * spread;
+      positions[index * 3 + 1] = (random() - 0.5) * (16 + radius * 0.018);
+      positions[index * 3 + 2] = Math.sin(angle) * radius + (random() - 0.5) * spread;
+      const color = cool.clone().lerp(warm, Math.max(0, 1 - radius / 1800));
+      colors[index * 3] = color.r;
+      colors[index * 3 + 1] = color.g;
+      colors[index * 3 + 2] = color.b;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const material = new THREE.PointsMaterial({
+      size: 1.5,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.12,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const points = new THREE.Points(geometry, material);
+    points.rotation.x = 0.18;
+    points.frustumCulled = false;
+    return points;
   }
 
   createNebulaSprite(color, scale, position, opacity) {
@@ -184,11 +233,23 @@ export class Renderer {
   }
 
   createBodies() {
-    const allBodies = [SUN, ...PLANETS];
+    const allBodies = [
+      SUN,
+      ...PLANETS,
+      ...DEEP_SPACE_OBJECTS.filter((body) => body.textureStyle !== "blackhole"),
+    ];
     for (const body of allBodies) {
       const visual = this.createBodyVisual(body);
       this.bodyVisuals.set(body.name, visual);
       this.scene.add(visual.group);
+    }
+
+    const blackHole = DEEP_SPACE_OBJECTS.find((body) => body.textureStyle === "blackhole");
+    if (blackHole) {
+      const blackHoleVisual = this.createBlackHoleVisual(blackHole);
+      this.blackHoleVisual = blackHoleVisual;
+      this.bodyVisuals.set(blackHole.name, blackHoleVisual);
+      this.scene.add(blackHoleVisual.group);
     }
 
     const moonVisual = this.createBodyVisual(MOON);
@@ -312,6 +373,146 @@ export class Renderer {
       rings,
       glow,
     };
+  }
+
+  createBlackHoleVisual(body) {
+    const group = new THREE.Group();
+    group.name = `${body.name}Visual`;
+
+    const eventHorizon = new THREE.Mesh(
+      new THREE.SphereGeometry(body.radius, 64, 48),
+      new THREE.MeshBasicMaterial({ color: 0x000000 }),
+    );
+    eventHorizon.name = body.name;
+    eventHorizon.userData.selectableName = body.name;
+    group.add(eventHorizon);
+    this.selectableMeshes.push(eventHorizon);
+
+    const photonRing = new THREE.Mesh(
+      new THREE.TorusGeometry(body.radius * 1.18, body.radius * 0.075, 18, 160),
+      new THREE.MeshBasicMaterial({
+        color: 0xe5a2ff,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    photonRing.rotation.x = Math.PI / 2;
+    group.add(photonRing);
+
+    const diskTexture = this.textureFactory.getRingTexture();
+    const disk = new THREE.Mesh(
+      new THREE.RingGeometry(body.radius * 1.35, body.radius * 4.4, 256, 12),
+      new THREE.MeshBasicMaterial({
+        map: diskTexture,
+        alphaMap: diskTexture,
+        color: 0xff7a38,
+        transparent: true,
+        opacity: 0.82,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    disk.rotation.x = Math.PI / 2.25;
+    disk.rotation.z = THREE.MathUtils.degToRad(body.axialTilt ?? 0);
+    group.add(disk);
+
+    const outerGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.textureFactory.getRadialGlowTexture("#a94cff"),
+        color: 0xa94cff,
+        transparent: true,
+        opacity: 0.27,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    outerGlow.scale.set(body.radius * 10, body.radius * 10, 1);
+    group.add(outerGlow);
+
+    const particleCount = 1200;
+    const positions = new Float32Array(particleCount * 3);
+    const random = seededRandom(501991);
+    for (let index = 0; index < particleCount; index += 1) {
+      const angle = random() * Math.PI * 2;
+      const radius = body.radius * (1.5 + Math.pow(random(), 0.7) * 3.2);
+      positions[index * 3] = Math.cos(angle) * radius;
+      positions[index * 3 + 1] = (random() - 0.5) * body.radius * 0.22;
+      positions[index * 3 + 2] = Math.sin(angle) * radius;
+    }
+    const particleGeometry = new THREE.BufferGeometry();
+    particleGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(positions, 3),
+    );
+    const particles = new THREE.Points(
+      particleGeometry,
+      new THREE.PointsMaterial({
+        color: 0xffb16a,
+        size: 1.8,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    particles.rotation.x = Math.PI / 2.25;
+    particles.rotation.z = disk.rotation.z;
+    group.add(particles);
+
+    return {
+      body,
+      group,
+      mesh: eventHorizon,
+      material: eventHorizon.material,
+      photonRing,
+      disk,
+      particles,
+      outerGlow,
+    };
+  }
+
+  createMiningAsteroids() {
+    const random = seededRandom(70271);
+    for (const asteroid of MINING_ASTEROIDS) {
+      const geometry = new THREE.IcosahedronGeometry(asteroid.radius, 2);
+      const positions = geometry.attributes.position;
+      for (let index = 0; index < positions.count; index += 1) {
+        const scale = 0.82 + random() * 0.34;
+        positions.setXYZ(
+          index,
+          positions.getX(index) * scale,
+          positions.getY(index) * scale,
+          positions.getZ(index) * scale,
+        );
+      }
+      positions.needsUpdate = true;
+      geometry.computeVertexNormals();
+
+      const material = new THREE.MeshStandardMaterial({
+        color: asteroid.color,
+        roughness: 0.88,
+        metalness: asteroid.type.includes("M-type") ? 0.48 : 0.12,
+        emissive: asteroid.name === "Nyx Crystal" ? 0x2b155d : 0x000000,
+        emissiveIntensity: asteroid.name === "Nyx Crystal" ? 0.7 : 0,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = asteroid.name;
+      mesh.userData.selectableName = asteroid.name;
+      const group = new THREE.Group();
+      group.add(mesh);
+      this.scene.add(group);
+      this.selectableMeshes.push(mesh);
+      this.bodyVisuals.set(asteroid.name, {
+        body: asteroid,
+        group,
+        mesh,
+        material,
+        asteroid: true,
+      });
+    }
   }
 
   createOrbitLines() {
@@ -510,7 +711,7 @@ export class Renderer {
   createLabels() {
     if (!this.labelsLayer) return;
     this.labels = new Map();
-    for (const body of [SUN, ...PLANETS]) {
+    for (const body of [SUN, ...PLANETS, ...DEEP_SPACE_OBJECTS, ...MINING_ASTEROIDS]) {
       const label = document.createElement("span");
       label.className = "space-label";
       label.textContent = body.name;
@@ -574,6 +775,9 @@ export class Renderer {
 
   updateMaterialVisibility() {
     for (const visual of this.bodyVisuals.values()) {
+      if (visual.body?.textureStyle === "blackhole" || visual.asteroid) {
+        continue;
+      }
       if (visual.material) {
         visual.material.map = this.flags.textures
           ? this.textureFactory.getPlanetTextures(visual.body).map
@@ -604,7 +808,7 @@ export class Renderer {
     if (targetName) this.cameraRig.targetName = targetName;
 
     if (mode === "system") {
-      this.cameraRig.desiredDistance = this.width < 800 ? 1080 : 860;
+      this.cameraRig.desiredDistance = this.width < 800 ? 2100 : 1750;
       this.cameraRig.yaw = 0.72;
       this.cameraRig.pitch = 0.53;
     } else if (mode === "ship") {
@@ -651,7 +855,7 @@ export class Renderer {
     this.cameraRig.desiredDistance = clamp(
       this.cameraRig.desiredDistance * factor,
       16,
-      1900,
+      3600,
     );
   }
 
@@ -720,6 +924,89 @@ export class Renderer {
     this.effects.push({ type: "scan", object: pulse, age: 0, life: 1.05 });
   }
 
+  emitMiningBeam(targetPosition, color, progress = 0) {
+    if (!this.lastState) return;
+    const origin = this.toSceneVector(this.lastState.ship, true);
+    const target = this.toSceneVector(targetPosition, true);
+    const geometry = new THREE.BufferGeometry().setFromPoints([origin, target]);
+    const material = new THREE.LineBasicMaterial({
+      color: color ?? "#55e8ff",
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const beam = new THREE.Line(geometry, material);
+    this.scene.add(beam);
+    this.effects.push({ type: "mining", object: beam, age: 0, life: 0.22, progress });
+  }
+
+  playJumpEffect(direction = "out") {
+    const overlay = document.getElementById("jumpFlash");
+    if (overlay) {
+      overlay.classList.remove("active", "jump-in");
+      void overlay.offsetWidth;
+      overlay.classList.add("active");
+      if (direction === "in") overlay.classList.add("jump-in");
+      window.setTimeout(() => overlay.classList.remove("active", "jump-in"), 900);
+    }
+    this.shake(direction === "out" ? 8 : 5);
+  }
+
+  updateRemoteFleet(state) {
+    const peers = state.fleetState?.peers ?? [];
+    const activeIds = new Set();
+
+    for (const peer of peers) {
+      if (!peer.ship) continue;
+      activeIds.add(peer.clientId);
+      let visual = this.remoteFleetVisuals.get(peer.clientId);
+      if (!visual) {
+        visual = this.createRemoteShipVisual(peer.callsign);
+        this.remoteFleetVisuals.set(peer.clientId, visual);
+        this.scene.add(visual.group);
+      }
+      visual.group.position.copy(this.toSceneVector(peer.ship, true));
+      visual.group.rotation.set(0, -peer.ship.angle - Math.PI / 2, 0);
+      visual.flame.material.opacity = peer.ship.boosting ? 0.9 : 0.28;
+    }
+
+    for (const [id, visual] of this.remoteFleetVisuals) {
+      if (activeIds.has(id)) continue;
+      this.scene.remove(visual.group);
+      this.remoteFleetVisuals.delete(id);
+    }
+  }
+
+  createRemoteShipVisual(callsign) {
+    const group = new THREE.Group();
+    group.name = callsign || "FleetWingman";
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x72ffb1,
+      emissive: 0x0c5c38,
+      emissiveIntensity: 1.4,
+      metalness: 0.6,
+      roughness: 0.3,
+    });
+    const hull = new THREE.Mesh(new THREE.ConeGeometry(2.2, 7.8, 12), material);
+    hull.rotation.x = Math.PI / 2;
+    group.add(hull);
+    const flame = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.textureFactory.getRadialGlowTexture("#72ffb1"),
+        color: 0x72ffb1,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    flame.position.z = 5;
+    flame.scale.set(3, 6, 1);
+    group.add(flame);
+    return { group, flame };
+  }
+
   playLaunchCinematic(targetName, onComplete) {
     this.startCinematic(
       [
@@ -753,6 +1040,7 @@ export class Renderer {
     this.lastState = state;
     this.updateBodies(dt, state);
     this.updateShip(dt, state);
+    this.updateRemoteFleet(state);
     this.updateEffects(dt);
     this.updateGuidance(state);
     this.updateCamera(dt, state);
@@ -770,7 +1058,7 @@ export class Renderer {
       this.rebuildOrbitLines(state.solarSystem);
     }
 
-    for (const body of [state.solarSystem.sun, ...state.solarSystem.planets]) {
+    for (const body of state.solarSystem.inspectableObjects) {
       const visual = this.bodyVisuals.get(body.name);
       if (!visual) continue;
       const position = state.solarSystem.getBodyPosition(body);
@@ -782,6 +1070,16 @@ export class Renderer {
       if (visual.glow) visual.glow.material.rotation += dt * 0.015;
     }
 
+    if (this.blackHoleVisual) {
+      this.blackHoleVisual.disk.rotation.z += dt * 0.12;
+      this.blackHoleVisual.particles.rotation.z -= dt * 0.18;
+      this.blackHoleVisual.photonRing.rotation.z += dt * 0.08;
+      const pulse = 1 + Math.sin(performance.now() * 0.0014) * 0.035;
+      this.blackHoleVisual.outerGlow.scale.setScalar(
+        this.blackHoleVisual.body.radius * 10 * pulse,
+      );
+    }
+
     const moonVisual = this.bodyVisuals.get("Moon");
     if (moonVisual) {
       moonVisual.group.position.copy(
@@ -791,6 +1089,7 @@ export class Renderer {
     }
 
     this.starfield.rotation.y += dt * 0.0022;
+    if (this.galaxyDisk) this.galaxyDisk.rotation.y += dt * 0.00012;
     this.distantStarfield.rotation.y -= dt * 0.0008;
     this.asteroidBelt.rotation.y += dt * 0.0025;
 
@@ -851,6 +1150,10 @@ export class Renderer {
         effect.object.material.opacity = Math.max(0, 0.7 * (1 - normalized));
       }
 
+      if (effect.type === "mining") {
+        effect.object.material.opacity = Math.max(0, 0.82 * (1 - normalized));
+      }
+
       if (effect.type === "sparks") {
         const positions = effect.object.geometry.attributes.position;
         for (let index = 0; index < effect.velocities.length; index += 1) {
@@ -885,14 +1188,14 @@ export class Renderer {
     this.selectionSprite.visible = true;
 
     const phase = state.missionState.phase;
-    const targetName = phase?.type === "approach"
+    const targetName = ["approach", "mine"].includes(phase?.type)
       ? phase.target
       : state.missionState.mission.target;
-    if (targetName && !state.missionState.completed && phase?.type === "approach") {
+    if (targetName && !state.missionState.completed && ["approach", "mine"].includes(phase?.type)) {
       const target = state.solarSystem.getObject(targetName);
       const targetPosition = state.solarSystem.getBodyPosition(targetName);
       this.missionZone.position.copy(this.toSceneVector(targetPosition));
-      this.missionZone.scale.setScalar(target.scanRange + 12);
+      this.missionZone.scale.setScalar(phase?.type === "mine" ? target.miningRange : target.scanRange + 12);
       this.missionZone.rotation.y += 0.003;
       this.missionZone.visible = true;
     } else {
@@ -935,7 +1238,7 @@ export class Renderer {
     if (mode === "system" || mode === "free") {
       if (mode === "system") {
         this.cameraRig.desiredFocus.set(0, 0, 0);
-        this.cameraRig.desiredDistance = this.width < 800 ? 1080 : 860;
+        this.cameraRig.desiredDistance = this.width < 800 ? 2100 : 1750;
       }
       const focus = this.cameraRig.desiredFocus;
       const distance = this.cameraRig.desiredDistance;
@@ -1027,7 +1330,7 @@ export class Renderer {
     this.labelsLayer.hidden = !this.flags.labels || this.cameraRig.mode === "cockpit";
     if (this.labelsLayer.hidden) return;
 
-    for (const body of [state.solarSystem.sun, ...state.solarSystem.planets]) {
+    for (const body of state.solarSystem.inspectableObjects) {
       const label = this.labels.get(body.name);
       if (!label) continue;
       const position = this.toSceneVector(state.solarSystem.getBodyPosition(body));
@@ -1106,6 +1409,9 @@ export class Renderer {
       ? state.solarSystem.getDistance(state.ship, state.navigationTarget)
       : null;
     setText("cockpitDistance", targetDistance == null ? "—" : `${targetDistance.toFixed(1)} U`);
+    setText("cockpitCargo", `${state.miningState?.cargoTotal ?? 0}/${state.miningState?.capacity ?? 100}`);
+    setText("cockpitJump", state.jumpState?.ready ? "READY" : `${state.jumpState?.charge?.toFixed(0) ?? 0}%`);
+    setText("cockpitFleet", state.fleetState?.enabled ? `${state.fleetState.peerCount + 1} SHIPS` : "OFFLINE");
     const horizon = document.getElementById("cockpitHorizon");
     if (horizon) {
       horizon.style.transform = `translateY(${clamp(state.ship.vz * -1.6, -28, 28)}px) rotate(${clamp(state.ship.vx * -0.06, -8, 8)}deg)`;
@@ -1130,7 +1436,9 @@ export class Renderer {
     context.save();
     context.translate(size / 2, size / 2);
 
-    const scale = (size * 0.42) / 475;
+    const selectedPosition = state.solarSystem.getBodyPosition(state.selectedName);
+    const mapRadius = Math.max(475, Math.hypot(selectedPosition.x, selectedPosition.y) * 1.12);
+    const scale = (size * 0.42) / mapRadius;
     context.strokeStyle = "rgba(90, 190, 230, 0.16)";
     context.lineWidth = 1;
     for (const planet of state.solarSystem.planets) {
@@ -1144,11 +1452,19 @@ export class Renderer {
     context.arc(0, 0, 3, 0, Math.PI * 2);
     context.fill();
 
-    for (const planet of state.solarSystem.planets) {
+    for (const planet of [...state.solarSystem.planets, ...state.solarSystem.deepSpaceObjects, ...state.solarSystem.asteroids]) {
       const position = state.solarSystem.getBodyPosition(planet);
       context.fillStyle = planet.color;
       context.beginPath();
       context.arc(position.x * scale, position.y * scale, planet.name === state.selectedName ? 3 : 1.7, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    for (const peer of state.fleetState?.peers ?? []) {
+      if (!peer.ship) continue;
+      context.fillStyle = "#72ffb1";
+      context.beginPath();
+      context.arc(peer.ship.x * scale, peer.ship.y * scale, 2.4, 0, Math.PI * 2);
       context.fill();
     }
 

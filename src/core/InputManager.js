@@ -5,6 +5,7 @@ const KEY_BINDINGS = {
   right: ["KeyD", "ArrowRight"],
   boost: ["ShiftLeft", "ShiftRight"],
   scan: ["KeyE"],
+  mine: ["KeyM"],
   ascend: ["KeyQ", "PageUp"],
   descend: ["KeyZ", "PageDown"],
 };
@@ -20,6 +21,7 @@ export class InputManager {
       right: false,
       boost: false,
       scan: false,
+      mine: false,
       ascend: false,
       descend: false,
     };
@@ -76,7 +78,10 @@ export class InputManager {
       if (event.code === "KeyC") this.eventBus.emit("camera:cockpit");
       if (event.code === "KeyR") this.eventBus.emit("command:reset");
       if (event.code === "KeyG") this.eventBus.emit("command:autopilot");
-      if (event.code === "KeyM") this.eventBus.emit("command:mute");
+      if (event.code === "KeyM") this.manualControlUsed = true;
+      if (event.code === "KeyJ") this.eventBus.emit("command:jump");
+      if (event.code === "KeyL") this.eventBus.emit("command:fleet");
+      if (event.code === "KeyV") this.eventBus.emit("command:mute");
     });
 
     window.addEventListener("keyup", (event) => {
@@ -209,6 +214,7 @@ export class InputManager {
       right: this.isActive("right"),
       boost: this.isActive("boost"),
       scan: this.isActive("scan"),
+      mine: this.isActive("mine"),
       ascend: this.isActive("ascend"),
       descend: this.isActive("descend"),
       manualControlUsed: this.manualControlUsed,

@@ -1,10 +1,11 @@
-import { MISSIONS, PLANETS, SUN } from "../data/catalog.js";
+import { ALL_INSPECTABLE_OBJECTS, MISSIONS } from "../data/catalog.js";
 
 export class UIController {
   constructor(eventBus) {
     this.eventBus = eventBus;
     this.elements = this.collectElements();
     this.lastMissionSignature = "";
+    this.lastFleetEnabled = false;
     this.populateSelects();
     this.bindEvents();
   }
@@ -25,6 +26,8 @@ export class UIController {
       targetViewButton: byId("targetViewButton"),
       cockpitViewButton: byId("cockpitViewButton"),
       autopilotButton: byId("autopilotButton"),
+      jumpDriveButton: byId("jumpDriveButton"),
+      fleetLinkButton: byId("fleetLinkButton"),
       muteButton: byId("muteButton"),
       settingsButton: byId("settingsButton"),
       missionPanel: byId("missionPanel"),
@@ -43,6 +46,12 @@ export class UIController {
       scanButton: byId("scanButton"),
       scanButtonTitle: byId("scanButtonTitle"),
       scanButtonHint: byId("scanButtonHint"),
+      mineButton: byId("mineButton"),
+      mineButtonTitle: byId("mineButtonTitle"),
+      mineButtonHint: byId("mineButtonHint"),
+      cargoTotal: byId("cargoTotal"),
+      cargoPrimary: byId("cargoPrimary"),
+      cargoBar: byId("cargoBar"),
       inspectSelect: byId("inspectSelect"),
       timeScaleRange: byId("timeScaleRange"),
       timeScaleOutput: byId("timeScaleOutput"),
@@ -57,6 +66,8 @@ export class UIController {
       objectPeriod: byId("objectPeriod"),
       objectType: byId("objectType"),
       objectDiscovery: byId("objectDiscovery"),
+      objectSector: byId("objectSector"),
+      objectResource: byId("objectResource"),
       focusObjectButton: byId("focusObjectButton"),
       dossierButton: byId("dossierButton"),
       shipSpeed: byId("shipSpeed"),
@@ -65,10 +76,15 @@ export class UIController {
       shipHull: byId("shipHull"),
       shipHeat: byId("shipHeat"),
       nearestBody: byId("nearestBody"),
+      shipCargo: byId("shipCargo"),
+      shipJump: byId("shipJump"),
+      shipFleet: byId("shipFleet"),
       fuelBar: byId("fuelBar"),
       shieldBar: byId("shieldBar"),
       hullBar: byId("hullBar"),
       heatBar: byId("heatBar"),
+      cargoSystemBar: byId("cargoSystemBar"),
+      jumpBar: byId("jumpBar"),
       toastRegion: byId("toastRegion"),
       briefingModal: byId("briefingModal"),
       briefingTitle: byId("briefingTitle"),
@@ -81,6 +97,14 @@ export class UIController {
       dossierTitle: byId("dossierTitle"),
       dossierLead: byId("dossierLead"),
       dossierFacts: byId("dossierFacts"),
+      fleetModal: byId("fleetModal"),
+      fleetCallsignInput: byId("fleetCallsignInput"),
+      fleetRoomInput: byId("fleetRoomInput"),
+      fleetConnectionStatus: byId("fleetConnectionStatus"),
+      fleetPeerCount: byId("fleetPeerCount"),
+      connectFleetButton: byId("connectFleetButton"),
+      disconnectFleetButton: byId("disconnectFleetButton"),
+      mobileJumpButton: byId("mobileJumpButton"),
       settingsModal: byId("settingsModal"),
       volumeRange: byId("volumeRange"),
       reducedMotionToggle: byId("reducedMotionToggle"),
@@ -115,7 +139,7 @@ export class UIController {
       }),
     );
 
-    const objects = [SUN, ...PLANETS];
+    const objects = ALL_INSPECTABLE_OBJECTS;
     this.elements.inspectSelect.replaceChildren(
       ...objects.map((object) => {
         const option = document.createElement("option");
@@ -144,6 +168,15 @@ export class UIController {
     );
     elements.autopilotButton.addEventListener("click", () =>
       this.eventBus.emit("command:autopilot"),
+    );
+    elements.jumpDriveButton.addEventListener("click", () =>
+      this.eventBus.emit("command:jump"),
+    );
+    elements.mobileJumpButton.addEventListener("click", () =>
+      this.eventBus.emit("command:jump"),
+    );
+    elements.fleetLinkButton.addEventListener("click", () =>
+      elements.fleetModal.showModal(),
     );
     elements.muteButton.addEventListener("click", () =>
       this.eventBus.emit("command:mute"),
@@ -233,6 +266,41 @@ export class UIController {
     elements.scanButton.addEventListener("pointercancel", deactivateScan);
     elements.scanButton.addEventListener("pointerleave", deactivateScan);
 
+    const activateMine = (event) => {
+      event.preventDefault();
+      if (elements.mineButton.disabled) return;
+      this.eventBus.emit("input:mine", true);
+      elements.mineButton.setPointerCapture?.(event.pointerId);
+    };
+
+    const deactivateMine = (event) => {
+      event.preventDefault();
+      this.eventBus.emit("input:mine", false);
+      if (elements.mineButton.hasPointerCapture?.(event.pointerId)) {
+        elements.mineButton.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    elements.mineButton.addEventListener("pointerdown", activateMine);
+    elements.mineButton.addEventListener("pointerup", deactivateMine);
+    elements.mineButton.addEventListener("pointercancel", deactivateMine);
+    elements.mineButton.addEventListener("pointerleave", deactivateMine);
+
+    elements.connectFleetButton.addEventListener("click", () => {
+      if (!this.lastFleetEnabled) {
+        this.eventBus.emit("command:fleet", {
+          callsign: elements.fleetCallsignInput.value,
+          room: elements.fleetRoomInput.value,
+        });
+      }
+      elements.fleetModal.close();
+    });
+
+    elements.disconnectFleetButton.addEventListener("click", () => {
+      if (this.lastFleetEnabled) this.eventBus.emit("command:fleet");
+      elements.fleetModal.close();
+    });
+
     elements.volumeRange.addEventListener("input", () =>
       this.eventBus.emit("settings:update", {
         volume: Number(elements.volumeRange.value),
@@ -316,6 +384,9 @@ export class UIController {
       autopilotEnabled,
       paused,
       navigationTarget,
+      miningState,
+      jumpState,
+      fleetState,
     } = state;
 
     const nearest = solarSystem.getNearestBody(ship);
@@ -370,21 +441,59 @@ export class UIController {
         : "Move closer to a selected object";
     }
 
+    const canMine = Boolean(
+      miningState?.active &&
+      miningState.inRange &&
+      miningState.cargoTotal < miningState.capacity,
+    );
+    this.elements.mineButton.disabled = !canMine;
+    if (miningState?.active) {
+      this.elements.mineButtonTitle.textContent = canMine
+        ? `Mine ${miningState.target.name}`
+        : "Mining laser unavailable";
+      this.elements.mineButtonHint.textContent = miningState.mining
+        ? `${Math.round(miningState.progress * 100)}% extraction cycle`
+        : miningState.inRange
+          ? "Hold M or press and hold this control"
+          : `${miningState.distance.toFixed(1)} units away · range ${miningState.range}`;
+    } else {
+      this.elements.mineButtonTitle.textContent = "Mining laser unavailable";
+      this.elements.mineButtonHint.textContent = "Select and approach a named asteroid";
+    }
+
+    const cargoEntries = Object.entries(miningState?.cargo ?? {}).sort(
+      (a, b) => b[1] - a[1],
+    );
+    const primaryCargo = cargoEntries.find(([, amount]) => amount > 0);
+    this.elements.cargoTotal.textContent = `${miningState?.cargoTotal ?? 0} / ${miningState?.capacity ?? 100}`;
+    this.elements.cargoPrimary.textContent = primaryCargo
+      ? `${primaryCargo[0]} · ${primaryCargo[1]}`
+      : "Empty";
+    this.elements.cargoBar.style.width = `${((miningState?.cargoTotal ?? 0) / (miningState?.capacity ?? 100)) * 100}%`;
+
     this.elements.inspectSelect.value = selectedName;
     this.elements.objectName.textContent = selectedObject.name;
     this.elements.objectDescription.textContent =
       selectedObject.description;
-    this.elements.objectDistance.textContent =
-      selectedObject.name === "Sun"
-        ? "System center"
+    this.elements.objectDistance.textContent = selectedObject.name === "Sun"
+      ? "System center"
+      : selectedObject.fixedPosition
+        ? "Interstellar sector"
         : `${selectedObject.distanceAU.toFixed(2)} AU`;
-    this.elements.objectPeriod.textContent =
-      selectedObject.name === "Sun"
-        ? "Not applicable"
+    this.elements.objectPeriod.textContent = selectedObject.name === "Sun"
+      ? "Not applicable"
+      : selectedObject.fixedPosition
+        ? "Sector anchored"
         : `${selectedObject.orbitalPeriod.toLocaleString(undefined, {
             maximumFractionDigits: 2,
           })} days`;
     this.elements.objectType.textContent = selectedObject.type;
+    this.elements.objectSector.textContent = selectedObject.sector ?? "Solar System";
+    this.elements.objectResource.textContent = selectedObject.resource
+      ? `${selectedObject.resource} / ${selectedObject.secondaryResource}`
+      : selectedObject.hazardRange
+        ? `Hazard radius ${selectedObject.hazardRange} U`
+        : "None";
     this.elements.objectDiscovery.textContent =
       progress.discoveries.includes(selectedObject.name)
         ? "Scanned"
@@ -407,11 +516,22 @@ export class UIController {
     this.elements.shipHull.textContent = `${ship.hull.toFixed(0)}%`;
     this.elements.shipHeat.textContent = `${ship.heat.toFixed(0)}%`;
     this.elements.nearestBody.textContent = nearest.body.name;
+    this.elements.shipCargo.textContent = `${miningState?.cargoTotal ?? 0} / ${miningState?.capacity ?? 100}`;
+    this.elements.shipJump.textContent = jumpState?.ready
+      ? "Ready"
+      : jumpState?.jumping
+        ? "Jumping"
+        : `${jumpState?.charge?.toFixed(0) ?? 0}%`;
+    this.elements.shipFleet.textContent = fleetState?.enabled
+      ? `${fleetState.peerCount + 1} ships`
+      : "Offline";
 
     this.elements.fuelBar.style.width = `${ship.fuel}%`;
     this.elements.shieldBar.style.width = `${ship.shield}%`;
     this.elements.hullBar.style.width = `${ship.hull}%`;
     this.elements.heatBar.style.width = `${ship.heat}%`;
+    this.elements.cargoSystemBar.style.width = `${((miningState?.cargoTotal ?? 0) / (miningState?.capacity ?? 100)) * 100}%`;
+    this.elements.jumpBar.style.width = `${jumpState?.charge ?? 0}%`;
 
     this.elements.autopilotButton.textContent = autopilotEnabled
       ? "Autopilot: On"
@@ -420,6 +540,20 @@ export class UIController {
       "aria-pressed",
       String(autopilotEnabled),
     );
+
+    this.elements.jumpDriveButton.textContent = jumpState?.ready
+      ? "Jump: Ready"
+      : jumpState?.jumping
+        ? "Jumping…"
+        : `Jump: ${jumpState?.charge?.toFixed(0) ?? 0}%`;
+    this.elements.fleetLinkButton.textContent = fleetState?.enabled
+      ? `Fleet: ${fleetState.peerCount + 1}`
+      : "Fleet Link";
+    this.elements.fleetConnectionStatus.textContent = fleetState?.enabled
+      ? `Online · ${fleetState.room}`
+      : "Offline";
+    this.elements.fleetPeerCount.textContent = String(fleetState?.peerCount ?? 0);
+    this.lastFleetEnabled = Boolean(fleetState?.enabled);
 
     this.setPaused(paused);
   }
@@ -561,16 +695,17 @@ export class UIController {
 
   runLoadingSequence() {
     const messages = [
-      "Initializing WebGL planetary engine…",
-      "Generating procedural surface maps…",
-      "Calibrating inclined orbital planes…",
-      "Linking cockpit telemetry…",
-      "OrbitLab 4.0 ready.",
+      "Initializing galactic navigation engine…",
+      "Generating exoplanets and spiral-arm star fields…",
+      "Calibrating mining laser and cargo systems…",
+      "Linking cockpit, jump drive, and Fleet Link…",
+      "Mapping the Astra Nox gravity well…",
+      "OrbitLab 5.0 ready.",
     ];
     const startedAt = performance.now();
 
     const update = (now) => {
-      const progress = Math.min(1, (now - startedAt) / 2050);
+      const progress = Math.min(1, (now - startedAt) / 2450);
       const percent = Math.round(progress * 100);
       const index = Math.min(
         messages.length - 1,

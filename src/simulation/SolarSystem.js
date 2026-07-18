@@ -1,9 +1,12 @@
-import { PLANETS, SUN } from "../data/catalog.js";
+import { DEEP_SPACE_OBJECTS, MINING_ASTEROIDS, PLANETS, SUN } from "../data/catalog.js";
 
 export class SolarSystem {
   constructor() {
     this.sun = SUN;
     this.planets = PLANETS;
+    this.deepSpaceObjects = DEEP_SPACE_OBJECTS;
+    this.asteroids = MINING_ASTEROIDS;
+    this.inspectableObjects = [this.sun, ...this.planets, ...this.deepSpaceObjects, ...this.asteroids];
     this.simulationDays = 0;
     this.timeScale = 1;
     this.gravityEnabled = true;
@@ -23,7 +26,12 @@ export class SolarSystem {
 
   getObject(name) {
     if (name === this.sun.name) return this.sun;
-    return this.planets.find((planet) => planet.name === name) ?? this.planets[2];
+    return (
+      this.planets.find((planet) => planet.name === name) ??
+      this.deepSpaceObjects.find((object) => object.name === name) ??
+      this.asteroids.find((asteroid) => asteroid.name === name) ??
+      this.planets[2]
+    );
   }
 
   getBodyPosition(bodyOrName, days = this.simulationDays) {
@@ -32,6 +40,10 @@ export class SolarSystem {
 
     if (body.name === this.sun.name) {
       return { x: 0, y: 0, z: 0, angle: 0, orbitalRadius: 0 };
+    }
+
+    if (body.fixedPosition) {
+      return { ...body.fixedPosition, angle: 0, orbitalRadius: 0 };
     }
 
     const angle = body.phase + (days / body.orbitalPeriod) * Math.PI * 2;
@@ -44,6 +56,10 @@ export class SolarSystem {
 
     if (body.name === this.sun.name) {
       return { x: 0, y: 0, z: 0, angle: 0, orbitalRadius: 0 };
+    }
+
+    if (body.fixedPosition) {
+      return { ...body.fixedPosition, angle: 0, orbitalRadius: 0 };
     }
 
     const eccentricity = body.eccentricity ?? 0;
@@ -71,7 +87,7 @@ export class SolarSystem {
   getOrbitPoints(bodyOrName, segments = 192) {
     const body =
       typeof bodyOrName === "string" ? this.getObject(bodyOrName) : bodyOrName;
-    if (body.name === this.sun.name) return [{ x: 0, y: 0, z: 0 }];
+    if (body.name === this.sun.name || body.fixedPosition) return [this.getBodyPosition(body)];
 
     return Array.from({ length: segments }, (_, index) =>
       this.getBodyPositionAtAngle(body, (index / segments) * Math.PI * 2),
@@ -92,9 +108,9 @@ export class SolarSystem {
   getBodiesWithPositions() {
     return [
       { ...this.sun, x: 0, y: 0, z: 0 },
-      ...this.planets.map((planet) => {
-        const position = this.getBodyPosition(planet);
-        return { ...planet, ...position };
+      ...[...this.planets, ...this.deepSpaceObjects, ...this.asteroids].map((body) => {
+        const position = this.getBodyPosition(body);
+        return { ...body, ...position };
       }),
     ];
   }
@@ -115,7 +131,7 @@ export class SolarSystem {
       distance: Math.hypot(point.x ?? 0, point.y ?? 0, point.z ?? 0),
     };
 
-    for (const planet of this.planets) {
+    for (const planet of [...this.planets, ...this.deepSpaceObjects, ...this.asteroids]) {
       const position = this.getBodyPosition(planet);
       const distance = Math.hypot(
         (point.x ?? 0) - position.x,

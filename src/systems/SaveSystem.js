@@ -4,7 +4,7 @@ import {
 } from "../data/catalog.js";
 
 export class SaveSystem {
-  constructor(namespace = "sammium-orbitlab-v4") {
+  constructor(namespace = "sammium-orbitlab-v5") {
     this.namespace = namespace;
     this.settingsKey = `${namespace}:settings`;
     this.progressKey = `${namespace}:progress`;
@@ -52,6 +52,12 @@ export class SaveSystem {
       return true;
     }
     return false;
+  }
+
+  recordMining(progress, cargo, amount) {
+    progress.cargo = { ...cargo };
+    progress.totalMined = Number(progress.totalMined ?? 0) + Number(amount ?? 0);
+    this.saveProgress(progress);
   }
 
   recordMission(progress, missionId, elapsedSeconds) {

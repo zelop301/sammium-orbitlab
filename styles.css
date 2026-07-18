@@ -696,6 +696,9 @@ input[type="range"] {
   right: 16px;
   z-index: 7;
   width: min(315px, calc(100vw - 32px));
+  max-height: calc(100vh - 226px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 17px;
   border-radius: 21px;
 }
@@ -1297,7 +1300,7 @@ input[type="range"] {
   }
 }
 
-/* OrbitLab 4.0 — WebGL, 3D labels, cockpit, and render telemetry */
+/* OrbitLab 5.0 — WebGL, deep-space labels, cockpit, and render telemetry */
 .labels-layer {
   position: absolute;
   inset: 0;
@@ -1728,4 +1731,236 @@ body.cockpit-active .topbar {
 
 .loading-screen.startup-error #loadingPercent {
   color: var(--danger);
+}
+
+/* OrbitLab 5.0 — Beyond the Solar System */
+.jump-button {
+  border-color: rgba(178, 112, 255, 0.42);
+  background: linear-gradient(135deg, rgba(133, 74, 255, 0.16), rgba(85, 232, 255, 0.1));
+}
+
+.fleet-button {
+  border-color: rgba(114, 255, 177, 0.32);
+}
+
+.jump-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7%, rgba(163, 108, 255, 0.08) 7.2% 7.4%, transparent 7.6% 14%),
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.98), rgba(116, 203, 255, 0.62) 15%, rgba(124, 67, 255, 0.26) 42%, transparent 70%);
+}
+
+.jump-flash span {
+  color: #ffffff;
+  font-size: clamp(1rem, 3vw, 2.2rem);
+  font-weight: 950;
+  letter-spacing: 0.42em;
+  text-shadow: 0 0 30px #8f6cff;
+}
+
+.jump-flash.active {
+  visibility: visible;
+  animation: orbitlab-jump 900ms ease-in-out both;
+}
+
+.jump-flash.jump-in {
+  animation-direction: reverse;
+}
+
+@keyframes orbitlab-jump {
+  0% { opacity: 0; transform: scale(1.06); filter: blur(18px); }
+  38% { opacity: 1; transform: scale(1); filter: blur(0); }
+  62% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(1.14); filter: blur(12px); }
+}
+
+.mining-button {
+  border-color: rgba(255, 177, 90, 0.32);
+  background: linear-gradient(135deg, rgba(255, 145, 54, 0.07), rgba(160, 83, 255, 0.07));
+}
+
+.mining-button .scan-icon {
+  border-color: rgba(255, 177, 90, 0.42);
+  color: #ffb15a;
+}
+
+.resource-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 177, 90, 0.13);
+  border-radius: 12px;
+  background: rgba(255, 177, 90, 0.025);
+}
+
+.resource-card div:not(.cargo-track) {
+  display: grid;
+  gap: 4px;
+}
+
+.resource-card span {
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+
+.resource-card strong {
+  color: #ffe5bf;
+  font-size: 0.72rem;
+}
+
+.cargo-track {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.cargo-track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff9d57, #b96dff);
+  box-shadow: 0 0 14px rgba(255, 157, 87, 0.4);
+  transition: width 180ms ease;
+}
+
+.ship-hud {
+  width: min(1040px, calc(100vw - 380px));
+}
+
+.telemetry-grid {
+  grid-template-columns: repeat(9, minmax(68px, 1fr));
+}
+
+.systems-bars {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.cargo-system i {
+  width: 0;
+  background: linear-gradient(90deg, #ff9d57, #b96dff);
+}
+
+.jump-system i {
+  width: 100%;
+  background: linear-gradient(90deg, #8b6dff, #55e8ff);
+}
+
+.fleet-modal form {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.fleet-field {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.fleet-field span {
+  color: #dce8f7;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.fleet-field input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(85, 232, 255, 0.18);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+.fleet-status-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 18px;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid rgba(114, 255, 177, 0.14);
+  border-radius: 12px;
+  background: rgba(114, 255, 177, 0.035);
+}
+
+.fleet-status-card span {
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+.fleet-status-card strong {
+  color: #baffd8;
+  font-size: 0.72rem;
+}
+
+.cockpit-readout-right {
+  max-height: 44vh;
+  overflow: hidden;
+}
+
+@media (max-width: 1500px) {
+  .ship-hud {
+    width: min(850px, calc(100vw - 360px));
+  }
+  .telemetry-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .systems-bars {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 940px) {
+  .mobile-controls {
+    grid-template-columns: repeat(5, 48px);
+    grid-template-rows: repeat(2, 48px);
+  }
+
+  .mobile-controls button[data-control="mine"] {
+    grid-column: 5;
+    grid-row: 2;
+    font-size: 0.54rem;
+  }
+
+  #mobileJumpButton {
+    grid-column: 5;
+    grid-row: 1;
+    font-size: 0.54rem;
+  }
+
+  .mobile-controls button[data-control="ascend"] {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 0.5rem;
+  }
+
+  .mobile-controls button[data-control="descend"] {
+    grid-column: 3;
+    grid-row: 1;
+    font-size: 0.5rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .telemetry-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .systems-bars {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .mobile-controls {
+    transform: scale(0.9);
+    transform-origin: left bottom;
+  }
 }

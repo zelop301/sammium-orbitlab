@@ -29,6 +29,7 @@ export class Spacecraft {
     this.collisionCooldown = 0;
     this.destroyed = false;
     this.lastBoostState = false;
+    this.blackHoleWarning = false;
   }
 
   spawnNearEarth(solarSystem) {
@@ -164,11 +165,41 @@ export class Spacecraft {
     }
 
     this.checkCollisions(solarSystem);
+    this.applyBlackHoleHazard(dt, solarSystem);
     this.updateTrail(dt);
 
     if (this.hull <= 0 && !this.destroyed) {
       this.destroyed = true;
       this.eventBus.emit("ship:destroyed");
+    }
+  }
+
+  applyBlackHoleHazard(dt, solarSystem) {
+    const blackHole = solarSystem.deepSpaceObjects?.find(
+      (object) => object.name === "Astra Nox",
+    );
+    if (!blackHole) return;
+
+    const distance = solarSystem.getDistance(this, blackHole.name);
+    const inHazard = distance < blackHole.hazardRange;
+
+    if (inHazard) {
+      const damagePerSecond = Math.max(0, (blackHole.hazardRange - distance) * 0.12);
+      const shieldDamage = Math.min(this.shield, damagePerSecond * dt);
+      this.shield -= shieldDamage;
+      this.hull = Math.max(
+        0,
+        this.hull - Math.max(0, damagePerSecond * dt - shieldDamage),
+      );
+      this.heat = Math.min(100, this.heat + 7 * dt);
+    }
+
+    if (inHazard && !this.blackHoleWarning) {
+      this.blackHoleWarning = true;
+      this.eventBus.emit("ship:black-hole-warning", { distance, blackHole });
+    }
+    if (!inHazard && distance > blackHole.hazardRange * 1.25) {
+      this.blackHoleWarning = false;
     }
   }
 
