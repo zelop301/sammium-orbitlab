@@ -1,0 +1,38 @@
+ORBITLABS 6.0 - PHASE 7.1 STABILIZED FLIGHT CONTROL LAUNCH GUIDE
+========================================================
+
+RECOMMENDED
+1. Extract the entire ZIP first. Do not run it from inside the ZIP preview.
+2. Open the extracted orbitlabs-jovian-frontier-phase7-stability-hotfix folder.
+3. Double-click START_ORBITLABS.bat.
+4. Keep the launcher window open while playing.
+5. The launcher opens a verified 127.0.0.1 address automatically.
+
+FIRST LAUNCH AND OFFLINE CACHE
+- The first successful launch needs internet access because the Three.js module is retrieved from unpkg.com.
+- After that connected launch, Phase 7.1 caches the local shell and module request in the same browser.
+- A later offline launch can use that cache.
+- Clearing site data, private browsing, or changing browsers requires another connected launch.
+
+IF THE PAGE SAYS CONNECTION REFUSED
+- Close the browser tab and old OrbitLabs launcher windows.
+- Extract all files again into a normal writable folder.
+- Run START_ORBITLABS.bat and do not close its PowerShell window.
+- If security software prompts, allow Private network access only.
+
+IF THE CALIBRATION SCREEN SAYS ENGINE CACHE UNAVAILABLE
+- Connect to the internet and press Ctrl+F5 once.
+- Wait for the launch button to activate.
+- Keep the page open long enough for the service worker cache to finish.
+
+IF OLD GRAPHICS OR UI APPEAR
+- Press Ctrl+F5 once.
+- Close any older Phase 5 server window.
+- Confirm the header says PHASE 7.1 · FLIGHT STABILITY.
+
+MANUAL FALLBACK
+Right-click start-local.ps1 and select Run with PowerShell, or run:
+
+  python -m http.server 8080
+
+Then open http://127.0.0.1:8080/

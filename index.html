@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020711" />
+  <meta name="description" content="OrbitLabs 6.0: Jovian Frontier Phase 7.2 — Render Recovery, an immersive browser-based Jupiter exploration and command simulator." />
+  <title>OrbitLabs 6.0 — Jovian Frontier Phase 7.2 Render Recovery</title>
+  <link rel="stylesheet" href="./styles.css?v=7.2.0" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.166.1/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="sim-canvas" aria-label="Jovian Frontier three-dimensional simulation"></canvas>
+  <div id="radiation-noise" class="radiation-noise" aria-hidden="true"></div>
+  <div id="cinematic-vignette" class="cinematic-vignette" aria-hidden="true"></div>
+  <div id="gravity-distortion" class="gravity-distortion" aria-hidden="true"></div>
+
+  <div id="boot-screen" class="boot-screen">
+    <div class="hyperjump-stage" aria-hidden="true">
+      <div id="jump-streaks" class="jump-streaks"></div>
+      <div class="jump-core"><span></span><span></span><span></span></div>
+      <div class="jump-ring ring-one"></div><div class="jump-ring ring-two"></div><div class="jump-ring ring-three"></div>
+      <div class="jump-axis axis-x"></div><div class="jump-axis axis-y"></div>
+    </div>
+    <div class="boot-card">
+      <div class="brand-mark">OL</div>
+      <p class="eyebrow">SAMMIUM TECH // ORBITLABS</p>
+      <h1>JOVIAN FRONTIER</h1>
+      <p class="phase-label">PHASE 7.2 // RENDER RECOVERY</p>
+      <p class="boot-copy">Recovering Pathfinder-07 render state, validating the chase camera, synchronizing celestial visibility, and loading stabilized autopilot controls.</p>
+      <div class="calibration-grid">
+        <div><span>JUMP VECTOR</span><strong id="jump-vector">0.000 AU</strong></div>
+        <div><span>FIELD COHERENCE</span><strong id="field-coherence">0%</strong></div>
+        <div><span>SINGULARITY LOCK</span><strong id="singularity-lock">SEARCHING</strong></div>
+        <div><span>DRIVE TEMPERATURE</span><strong id="drive-temperature">18 K</strong></div>
+      </div>
+      <div class="boot-progress"><span id="boot-progress-bar"></span></div>
+      <p id="boot-status" class="mono">LINKING PATHFINDER-07 COMMAND BUS...</p>
+      <div class="boot-actions">
+        <button id="launch-button" class="primary-button" disabled>ENGAGE HYPERJUMP</button>
+        <button id="load-boot-button" class="secondary-button" disabled>LOAD COMMANDER SAVE</button>
+      </div>
+      <p id="save-detected" class="save-detected hidden">Commander save detected. Phase 2–6 migration available.</p>
+    </div>
+  </div>
+
+  <header class="topbar hud-panel">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <strong>ORBITLABS 6.0</strong>
+        <small>JOVIAN FRONTIER // PHASE 7.2 · RENDER RECOVERY</small>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="clock">T+ 00:00:00</span>
+      <span id="fps-value">60 FPS</span>
+      <span id="connection-status" class="status-good">JOVIAN LINK: STABLE</span>
+      <button id="hud-mode-button" class="top-button">HUD: EXPLORATION</button>
+      <button id="orbit-assist-button" class="top-button">ORBIT: OFF</button>
+      <button id="crew-button" class="top-button">CREW: COMMANDER</button>
+      <button id="camera-button" class="top-button">CAM: THIRD PERSON</button>
+      <button id="photo-button" class="top-button">PHOTO</button>
+      <button id="music-button" class="top-button">MUSIC: ON</button>
+      <button id="settings-button" class="icon-button" aria-label="Open settings">⚙</button>
+      <button id="help-button" class="icon-button" aria-label="Open controls">?</button>
+    </div>
+  </header>
+
+  <aside class="left-rail">
+    <section class="hud-panel mission-panel">
+      <div class="panel-heading">
+        <span id="mission-number">MISSION 01</span>
+        <span id="mission-status" class="badge">ACTIVE</span>
+      </div>
+      <h2 id="mission-title">EUROPA ICE SURVEY</h2>
+      <p id="mission-brief">Complete systems calibration and prepare for transfer to Europa.</p>
+      <div class="campaign-stats">
+        <div><span>SCIENCE</span><strong id="science-score">000000</strong></div>
+        <div><span>CAMPAIGN</span><strong id="campaign-progress">0 / 12</strong></div>
+        <div><span>OPS</span><strong id="operations-completed">0</strong></div>
+      </div>
+      <div id="mission-objectives" class="objective-list"></div>
+      <div class="mission-actions">
+        <button id="campaign-button" class="secondary-button compact-button">CAMPAIGN</button>
+        <button id="research-button" class="secondary-button compact-button">R&amp;D</button>
+        <button id="operations-button" class="secondary-button compact-button">OPERATIONS</button>
+        <button id="codex-button" class="secondary-button compact-button">CODEX</button>
+      </div>
+    </section>
+
+    <section class="hud-panel nav-panel">
+      <div class="panel-heading"><span>NAVIGATION</span><span id="autopilot-state">MANUAL</span></div>
+      <div class="nav-grid">
+        <button class="nav-target active" data-target="ship"><span>0</span> Free Flight</button>
+        <button class="nav-target" data-target="jupiter"><span>1</span> Jupiter</button>
+        <button class="nav-target" data-target="europa"><span>2</span> Europa</button>
+        <button class="nav-target" data-target="io"><span>3</span> Io</button>
+        <button class="nav-target" data-target="ganymede"><span>4</span> Ganymede</button>
+        <button class="nav-target" data-target="callisto"><span>5</span> Callisto</button>
+        <button class="nav-target anomaly-target" data-target="singularity"><span>N</span> Black Hole</button>
+        <button class="nav-target alien-target" data-target="mothership"><span>Y</span> Mothership</button>
+      </div>
+      <button id="autopilot-button" class="secondary-button">ENGAGE AUTOPILOT</button>
+      <div id="side-operation-strip" class="side-operation-strip hidden">
+        <span>SIDE OPERATION</span>
+        <strong id="side-operation-title">NONE</strong>
+        <small id="side-operation-objective">Open Operations to accept a contract.</small>
+      </div>
+    </section>
+  </aside>
+
+  <aside class="right-rail">
+    <section class="hud-panel systems-panel">
+      <div class="panel-heading"><span>SPACECRAFT</span><span>PATHFINDER-07</span></div>
+      <div class="metric-row"><span>HULL</span><strong id="hull-value">100%</strong></div>
+      <div class="meter"><span id="hull-bar" style="width:100%"></span></div>
+      <div class="metric-row"><span>SHIELDING</span><strong id="shield-value">100%</strong></div>
+      <div class="meter"><span id="shield-bar" style="width:100%"></span></div>
+      <div class="metric-row"><span>POWER</span><strong id="power-value">100%</strong></div>
+      <div class="meter"><span id="power-bar" style="width:100%"></span></div>
+      <div class="metric-row"><span>FUEL</span><strong id="fuel-value">100%</strong></div>
+      <div class="meter"><span id="fuel-bar" style="width:100%"></span></div>
+      <div class="metric-row"><span>THERMAL LOAD</span><strong id="heat-value">18%</strong></div>
+      <div class="meter heat-meter"><span id="heat-bar" style="width:18%"></span></div>
+      <div class="crew-summary">
+        <div class="metric-row"><span>ACTIVE SPECIALIST</span><strong id="crew-lead-label">COMMANDER REYES</strong></div>
+        <small id="crew-bonus-label">Emergency response efficiency increased.</small>
+      </div>
+      <div class="power-routing">
+        <div class="metric-row"><span>POWER ROUTING</span><strong id="power-mode-label">BALANCED</strong></div>
+        <div class="power-grid">
+          <button class="power-button active" data-power="balanced">BAL</button>
+          <button class="power-button" data-power="engines">ENG</button>
+          <button class="power-button" data-power="shields">SHD</button>
+          <button class="power-button" data-power="science">SCI</button>
+        </div>
+      </div>
+      <button id="emergency-button" class="secondary-button danger-button">F — EMERGENCY STABILIZER</button>
+    </section>
+
+    <section class="hud-panel science-panel">
+      <div class="panel-heading"><span>SCIENCE CONSOLE</span><span id="instrument-state">STANDBY</span></div>
+      <div class="science-grid">
+        <button class="instrument active" data-instrument="radar">ICE RADAR</button>
+        <button class="instrument" data-instrument="spectrometer">SPECTROMETER</button>
+        <button class="instrument" data-instrument="magnetometer">MAGNETOMETER</button>
+        <button class="instrument" data-instrument="gravimeter">GRAVIMETER</button>
+        <button class="instrument" data-instrument="atmoscan">ATMOSCAN</button>
+        <button class="instrument" data-instrument="biosonar">BIOSONAR</button>
+        <button class="instrument" data-instrument="thermograph">THERMOGRAPH</button>
+        <button class="instrument" data-instrument="lidar">NAV LIDAR</button>
+        <button class="instrument" data-instrument="plasma">PLASMA ARRAY</button>
+        <button class="instrument" data-instrument="chronometer">CHRONOMETER</button>
+        <button class="instrument" data-instrument="xenoscanner">XENO SCANNER</button>
+        <button class="instrument" data-instrument="quantum">QUANTUM ARRAY</button>
+      </div>
+      <div class="scan-readout">
+        <span id="scan-label">SCAN COMPLETION</span>
+        <strong id="scan-value">0%</strong>
+      </div>
+      <div class="meter large"><span id="scan-bar" style="width:0%"></span></div>
+      <button id="scan-button" class="secondary-button">X — INITIATE SCAN</button>
+      <button id="payload-button" class="secondary-button" disabled>P — DEPLOY PAYLOAD</button>
+      <button id="service-button" class="secondary-button" disabled>R — BEGIN SERVICE LINK</button>
+    </section>
+  </aside>
+
+  <section class="bottom-console hud-panel">
+    <div class="telemetry-block"><span>VELOCITY</span><strong id="velocity-value">0.0 km/s</strong></div>
+    <div class="telemetry-block"><span>TARGET</span><strong id="target-value">FREE FLIGHT</strong></div>
+    <div class="telemetry-block"><span>RANGE</span><strong id="range-value">—</strong></div>
+    <div class="telemetry-block"><span>CAMERA</span><strong id="camera-mode">THIRD PERSON</strong></div>
+    <div class="telemetry-block radiation-block">
+      <span>RADIATION</span><strong id="radiation-value">LOW</strong>
+      <div class="meter compact"><span id="radiation-bar" style="width:8%"></span></div>
+    </div>
+    <div class="telemetry-block crew-telemetry"><span>CREW CONDITION</span><strong id="crew-condition">NOMINAL</strong></div>
+    <div class="telemetry-block gravity-telemetry"><span>GRAVITY SHEAR</span><strong id="gravity-value">0.00 G</strong></div>
+    <div class="telemetry-block orbit-telemetry"><span>APPROACH RATE</span><strong id="approach-rate-value">—</strong></div>
+    <div class="telemetry-block hud-telemetry"><span>HUD MODE</span><strong id="hud-mode-value">EXPLORATION</strong></div>
+    <div id="event-log" class="event-log" aria-live="polite"></div>
+  </section>
+
+  <div class="reticle" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <div id="target-marker" class="target-marker hidden"><span></span><small id="target-label">EUROPA</small><em id="target-range-label">0 KM</em></div>
+  <div id="station-marker" class="station-marker hidden"><span>◇</span><small>GANYMEDE RELAY</small></div>
+  <div id="command-marker" class="station-marker command-marker hidden"><span>⬡</span><small id="command-marker-label">JOVIAN ASSET</small></div>
+  <div id="warning-banner" class="warning-banner hidden">RADIATION STORM — SHIELD DRAIN ACCELERATED</div>
+  <div id="anomaly-card" class="anomaly-card hidden">
+    <div><span id="anomaly-title">MICROMETEOROID ALERT</span><small id="anomaly-copy">Execute an emergency response.</small></div>
+    <button id="anomaly-response-button" class="secondary-button">B — RESPOND</button>
+  </div>
+  <div id="autosave-indicator" class="autosave-indicator hidden">COMMANDER DATA SAVED</div>
+
+  <section id="tutorial-card" class="tutorial-card hud-panel hidden" aria-live="polite">
+    <div class="tutorial-header"><span>PATHFINDER FLIGHT ACADEMY</span><strong id="tutorial-progress">1 / 5</strong></div>
+    <h2 id="tutorial-title">TAKE MANUAL CONTROL</h2>
+    <p id="tutorial-copy">Click the simulation, then use W to apply forward thrust. The academy tracks your actual flight inputs.</p>
+    <div class="tutorial-actions"><button id="tutorial-skip" class="secondary-button">SKIP TRAINING</button><button id="tutorial-next" class="primary-button">SHOW ME</button></div>
+  </section>
+
+  <section id="orbit-guidance" class="orbit-guidance hud-panel hidden">
+    <div class="panel-heading"><span>MANUAL ORBITAL GUIDANCE</span><span id="orbit-status">STANDBY</span></div>
+    <div class="orbit-grid">
+      <div><span>RADIAL ERROR</span><strong id="orbit-radial-error">—</strong></div>
+      <div><span>RELATIVE SPEED</span><strong id="orbit-relative-speed">—</strong></div>
+      <div><span>TANGENTIAL CUE</span><strong id="orbit-tangent-cue">—</strong></div>
+      <div><span>GUIDANCE</span><strong id="orbit-guidance-copy">SELECT TARGET</strong></div>
+    </div>
+  </section>
+
+  <section id="performance-profiler" class="performance-profiler hud-panel hidden">
+    <div class="panel-heading"><span>PATHFINDER PERFORMANCE LAB</span><span>` TO TOGGLE</span></div>
+    <div class="profiler-grid">
+      <div><span>FPS</span><strong id="profiler-fps">60</strong></div>
+      <div><span>FRAME</span><strong id="profiler-frame">16.7 ms</strong></div>
+      <div><span>DRAW CALLS</span><strong id="profiler-calls">0</strong></div>
+      <div><span>TRIANGLES</span><strong id="profiler-triangles">0</strong></div>
+      <div><span>POINTS</span><strong id="profiler-points">0</strong></div>
+      <div><span>RENDER SCALE</span><strong id="profiler-scale">100%</strong></div>
+      <div><span>PROFILE</span><strong id="profiler-quality">OPTIMIZED</strong></div>
+      <div><span>EFFECT BUDGET</span><strong id="profiler-budget">FULL</strong></div>
+    </div>
+  </section>
+
+  <div id="photo-hud" class="photo-hud hidden">
+    <div><span>ORBITLABS PHOTO MODE</span><small>Mouse to frame · Space capture · V camera · T exit</small></div>
+    <button id="capture-button" class="primary-button">CAPTURE FRAME</button>
+  </div>
+
+  <dialog id="help-dialog" class="modal-dialog">
+    <form method="dialog">
+      <div class="panel-heading"><span>FLIGHT & COMMAND CONTROLS</span><button class="icon-button">×</button></div>
+      <div class="controls-grid">
+        <div><kbd>Click</kbd><span>Capture mouse / steer</span></div>
+        <div><kbd>W / S</kbd><span>Forward / reverse thrust</span></div>
+        <div><kbd>A / D</kbd><span>Strafe left / right</span></div>
+        <div><kbd>Q / E</kbd><span>Vertical thrust</span></div>
+        <div><kbd>Z / C</kbd><span>Roll spacecraft</span></div>
+        <div><kbd>Shift</kbd><span>Boost</span></div>
+        <div><kbd>1–5</kbd><span>Select Jovian destination</span></div>
+        <div><kbd>N / Y</kbd><span>Select black hole / alien mothership</span></div>
+        <div><kbd>G</kbd><span>Toggle autopilot</span></div>
+        <div><kbd>X</kbd><span>Run mission or side-operation scan</span></div>
+        <div><kbd>P</kbd><span>Deploy mission payload</span></div>
+        <div><kbd>R</kbd><span>Service orbital infrastructure</span></div>
+        <div><kbd>F</kbd><span>Emergency stabilizer</span></div>
+        <div><kbd>B</kbd><span>Resolve emergency event</span></div>
+        <div><kbd>6–9</kbd><span>Route spacecraft power</span></div>
+        <div><kbd>J</kbd><span>Open crew command</span></div>
+        <div><kbd>O</kbd><span>Open side operations</span></div>
+        <div><kbd>K</kbd><span>Open scientific codex</span></div>
+        <div><kbd>T</kbd><span>Toggle photo mode</span></div>
+        <div><kbd>I</kbd><span>Toggle galaxy soundtrack</span></div>
+        <div><kbd>U</kbd><span>Open R&amp;D laboratory</span></div>
+        <div><kbd>V</kbd><span>Cycle cockpit / third-person / command camera</span></div>
+        <div><kbd>Mouse wheel</kbd><span>Adjust third-person chase distance</span></div>
+        <div><kbd>Alt + Mouse</kbd><span>Third-person free-look</span></div>
+        <div><kbd>Home</kbd><span>Reset chase camera</span></div>
+        <div><kbd>Enter</kbd><span>Toggle manual orbital guidance</span></div>
+        <div><kbd>Tab</kbd><span>Cycle Exploration / Science / Command HUD</span></div>
+        <div><kbd>`</kbd><span>Toggle performance profiler</span></div>
+        <div><kbd>M</kbd><span>Toggle tactical map</span></div>
+        <div><kbd>L</kbd><span>Open campaign console</span></div>
+        <div><kbd>Esc</kbd><span>Release mouse</span></div>
+      </div>
+      <p class="help-note">Phase 7.1 adds velocity-matched autopilot braking, stable station keeping, acceleration-limited course correction, and a damped third-person chase rig with collision recovery and reduced camera shake.</p>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal-dialog settings-dialog">
+    <form method="dialog">
+      <div class="panel-heading"><span>SIMULATION SETTINGS</span><button class="icon-button">×</button></div>
+      <div class="setting-group">
+        <span>GRAPHICS PROFILE</span>
+        <div class="quality-grid">
+          <button type="button" class="quality-button" data-quality="low">LOW</button>
+          <button type="button" class="quality-button active" data-quality="optimized">GT 1030 OPTIMIZED</button>
+          <button type="button" class="quality-button" data-quality="high">HIGH</button>
+          <button type="button" class="quality-button" data-quality="cinematic">ULTRA CINEMATIC</button>
+        </div>
+      </div>
+      <label class="toggle-row"><span>SOUND EFFECTS</span><input id="audio-toggle" type="checkbox" checked /></label>
+      <label class="toggle-row"><span>GALAXY SOUNDTRACK</span><input id="music-toggle" type="checkbox" checked /></label>
+      <label class="slider-row"><span>MUSIC VOLUME</span><input id="music-volume" type="range" min="0" max="100" value="48" /><strong id="music-volume-label">48%</strong></label>
+      <label class="toggle-row"><span>ADAPTIVE PERFORMANCE</span><input id="adaptive-toggle" type="checkbox" checked /></label>
+      <div class="render-scale-row"><span>LIVE RENDER SCALE</span><strong id="render-scale-label">100%</strong></div>
+      <label class="toggle-row"><span>HUD MOTION EFFECTS</span><input id="motion-toggle" type="checkbox" checked /></label>
+      <label class="toggle-row"><span>CAMERA SHAKE</span><input id="camera-shake-toggle" type="checkbox" checked /></label>
+      <label class="toggle-row"><span>INVERT VERTICAL LOOK</span><input id="invert-y-toggle" type="checkbox" /></label>
+      <label class="slider-row"><span>MOUSE SENSITIVITY</span><input id="mouse-sensitivity" type="range" min="50" max="180" value="100" /><strong id="mouse-sensitivity-label">100%</strong></label>
+      <label class="slider-row"><span>INTERFACE SCALE</span><input id="ui-scale" type="range" min="80" max="125" value="100" /><strong id="ui-scale-label">100%</strong></label>
+      <button type="button" id="restart-tutorial-button" class="secondary-button">RESTART FLIGHT ACADEMY</button>
+      <div class="settings-actions">
+        <button type="button" id="save-button" class="secondary-button">SAVE COMMANDER DATA</button>
+        <button type="button" id="reset-save-button" class="secondary-button danger-button">RESET SAVE</button>
+      </div>
+      <p class="help-note">GT 1030 Optimized combines adaptive internal resolution with a live effect budget. After one successful online launch, the service worker caches the game shell and Three.js request for later offline use.</p>
+    </form>
+  </dialog>
+
+  <div id="map-overlay" class="map-overlay hidden">
+    <div class="map-shell hud-panel">
+      <div class="map-header"><span>JOVIAN + SINGULARITY TACTICAL MAP</span><small>M TO CLOSE</small></div>
+      <canvas id="map-canvas" width="860" height="560"></canvas>
+      <div class="map-legend"><span>△ PATHFINDER-07</span><span>◇ RELAY / OUTPOST</span><span>⬡ COMMAND ASSET</span><span>◉ BLACK HOLE</span><span>⌬ ALIEN MOTHERSHIP</span><span>◎ ACTIVE TARGET</span></div>
+    </div>
+  </div>
+
+  <div id="campaign-overlay" class="campaign-overlay hidden">
+    <div class="campaign-shell hud-panel">
+      <div class="campaign-header">
+        <div><p class="eyebrow">JOVIAN EXPEDITION DIRECTOR</p><h2>PHASE 7.1 IMMERSIVE CAMPAIGN</h2></div>
+        <button id="campaign-close" class="icon-button">×</button>
+      </div>
+      <div id="campaign-list" class="campaign-list"></div>
+      <div class="discovery-panel"><span>DISCOVERY ARCHIVE</span><div id="discovery-list">No discoveries archived.</div></div>
+    </div>
+  </div>
+
+  <div id="research-overlay" class="campaign-overlay hidden">
+    <div class="research-shell hud-panel">
+      <div class="campaign-header">
+        <div><p class="eyebrow">ORBITLABS RESEARCH DIRECTORATE</p><h2>PATHFINDER-07 R&amp;D LAB</h2></div>
+        <button id="research-close" class="icon-button">×</button>
+      </div>
+      <div class="research-balance"><span>AVAILABLE SCIENCE</span><strong id="research-science">0</strong></div>
+      <div id="research-list" class="research-list"></div>
+      <p class="help-note">Permanent upgrades alter flight, shielding, communications, science, repair, and reactor performance.</p>
+    </div>
+  </div>
+
+  <div id="crew-overlay" class="campaign-overlay hidden">
+    <div class="research-shell hud-panel command-shell">
+      <div class="campaign-header">
+        <div><p class="eyebrow">PATHFINDER-07 PERSONNEL NETWORK</p><h2>CREW COMMAND</h2></div>
+        <button id="crew-close" class="icon-button">×</button>
+      </div>
+      <div class="crew-vitals">
+        <div><span>MORALE</span><strong id="crew-morale">92%</strong></div>
+        <div><span>FATIGUE</span><strong id="crew-fatigue">8%</strong></div>
+        <div><span>CONDITION</span><strong id="crew-status">NOMINAL</strong></div>
+      </div>
+      <div id="crew-list" class="crew-list"></div>
+      <p class="help-note">Select one active specialist. Their command bonus remains active until another crew lead is assigned.</p>
+    </div>
+  </div>
+
+  <div id="operations-overlay" class="campaign-overlay hidden">
+    <div class="research-shell hud-panel command-shell">
+      <div class="campaign-header">
+        <div><p class="eyebrow">JOVIAN OPERATIONS BOARD</p><h2>REPEATABLE FIELD CONTRACTS</h2></div>
+        <button id="operations-close" class="icon-button">×</button>
+      </div>
+      <div class="operations-summary"><span>COMPLETED CONTRACTS</span><strong id="operations-total">0</strong><button id="abandon-operation-button" class="secondary-button danger-button" disabled>ABANDON ACTIVE OP</button></div>
+      <div id="operations-list" class="operations-list"></div>
+      <p class="help-note">Accept one contract, travel to its target, equip the listed instrument, and complete a full scan. Side operations do not replace campaign progress.</p>
+    </div>
+  </div>
+
+  <div id="codex-overlay" class="campaign-overlay hidden">
+    <div class="research-shell hud-panel command-shell">
+      <div class="campaign-header">
+        <div><p class="eyebrow">ORBITLABS SCIENTIFIC ARCHIVE</p><h2>JOVIAN CODEX</h2></div>
+        <button id="codex-close" class="icon-button">×</button>
+      </div>
+      <div class="codex-stats"><div><span>ENTRIES</span><strong id="codex-count">0</strong></div><div><span>ACHIEVEMENTS</span><strong id="achievement-count">0</strong></div></div>
+      <div id="codex-list" class="codex-list"></div>
+    </div>
+  </div>
+
+  <div id="completion-card" class="completion-card hidden">
+    <p class="eyebrow">MISSION SUCCESS</p>
+    <h2 id="completion-title">EUROPA DATA RECEIVED</h2>
+    <p id="completion-copy">Scientific data has been secured.</p>
+    <div class="completion-stats">
+      <div><span>SCIENCE</span><strong id="completion-reward">+2,500</strong></div>
+      <div><span>DISCOVERY</span><strong id="completion-discovery">ICE LENS E-17</strong></div>
+      <div><span>CAMPAIGN</span><strong id="completion-progress">1 / 12</strong></div>
+    </div>
+    <div class="completion-actions">
+      <button id="continue-button" class="secondary-button">CONTINUE EXPLORATION</button>
+      <button id="next-mission-button" class="primary-button">BEGIN NEXT MISSION</button>
+    </div>
+  </div>
+
+  <div id="operation-completion-card" class="completion-card hidden">
+    <p class="eyebrow">SIDE OPERATION COMPLETE</p>
+    <h2 id="operation-completion-title">FIELD CONTRACT CLOSED</h2>
+    <p id="operation-completion-copy">Supplemental Jovian data has been returned to Mission Control.</p>
+    <div class="completion-stats">
+      <div><span>SCIENCE</span><strong id="operation-completion-reward">+750</strong></div>
+      <div><span>CREW MORALE</span><strong id="operation-morale-reward">+3%</strong></div>
+      <div><span>OPERATIONS</span><strong id="operation-completion-total">1</strong></div>
+    </div>
+    <button id="operation-continue-button" class="primary-button">RETURN TO COMMAND</button>
+  </div>
+
+  <div id="failure-card" class="completion-card failure-card hidden">
+    <p class="eyebrow">EMERGENCY RECOVERY</p>
+    <h2>PATHFINDER SYSTEM FAILURE</h2>
+    <p>Ganymede traffic control has recovered Pathfinder-07. Campaign and research progress remain saved, but the current objective must be attempted again.</p>
+    <button id="recover-button" class="primary-button">RECOVER AT GANYMEDE</button>
+  </div>
+
+  <script>
+    window.__orbitlabsModuleReady = false;
+    window.setTimeout(() => {
+      if (window.__orbitlabsModuleReady) return;
+      const status = document.getElementById('boot-status');
+      const launch = document.getElementById('launch-button');
+      if (status) status.textContent = '3D ENGINE CACHE UNAVAILABLE — CONNECT ONCE, THEN REFRESH.';
+      if (launch) { launch.disabled = true; launch.textContent = 'ENGINE CACHE REQUIRED'; }
+    }, 12000);
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=7.2.0').catch(() => {}));
+    }
+  </script>
+  <script type="module" src="./src/app.js?v=7.2.0"></script>
+</body>
+</html>

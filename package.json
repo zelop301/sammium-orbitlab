@@ -1,0 +1,19 @@
+{
+  "name": "orbitlabs-jovian-frontier",
+  "version": "7.2.0",
+  "private": true,
+  "type": "module",
+  "description": "OrbitLabs 6.0 Phase 7.2 render-recovery hotfix with a corrected camera reset, guarded frame loop, stabilized third-person camera, and velocity-matched autopilot.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --check src/app.js && node scripts/validate.mjs"
+  },
+  "dependencies": {
+    "three": "^0.166.1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
